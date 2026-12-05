@@ -1,0 +1,126 @@
+import { parseRecord, serializeRecord, type RecordFile, type Snapshot } from './model'
+
+export type Connection = { repository: string; branch: string; token: string; remember: boolean }
+export interface Store {
+  load(): Promise<Snapshot>
+  save(record: RecordFile): Promise<RecordFile>
+}
+export class ConflictError extends Error {
+  constructor() { super('This file changed in GitHub. Your draft is preserved. Reload the latest version and compare before saving again.'); this.name = 'ConflictError' }
+}
+
+export function encodeUtf8(value: string) {
+  return btoa(Array.from(new TextEncoder().encode(value), byte => String.fromCharCode(byte)).join(''))
+}
+export function decodeUtf8(value: string) {
+  return new TextDecoder().decode(Uint8Array.from(atob(value.replace(/\s/g, '')), char => char.charCodeAt(0)))
+}
+
+export class GitHubStore implements Store {
+  private base: string
+  private cache = new Map<string, RecordFile>()
+  private verifiedPrivate = false
+  constructor(private connection: Connection, private request: typeof fetch = fetch) {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(connection.repository)) throw new Error('Use owner/repository')
+    if (!connection.branch.trim()) throw new Error('A branch is required')
+    this.base = `https://api.github.com/repos/${connection.repository}`
+  }
+
+  private async api<T>(path: string, init?: RequestInit): Promise<T> {
+    let response: Response
+    try {
+      response = await this.request(`${this.base}${path}`, {
+        ...init,
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${this.connection.token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        },
+      })
+    } catch { throw new Error('GitHub could not be reached. Check your connection; your draft has not been discarded.') }
+    if (!response.ok) {
+      if (response.status === 401) throw new Error('Your token has expired or is invalid. Disconnect and reconnect with a new token.')
+      if (response.status === 403 || response.status === 429) throw new Error('GitHub denied access or its rate limit was reached. Check token permissions, organization approval, and try again later.')
+      if (response.status === 404) throw new Error('Repository, branch or file not found. Check the repository name and token access.')
+      if (response.status === 409 || response.status === 422 && init?.method === 'PUT') throw new ConflictError()
+      throw new Error(`GitHub returned ${response.status}. Your unsaved changes are still available.`)
+    }
+    return response.json() as Promise<T>
+  }
+
+  async load(): Promise<Snapshot> {
+    if (!this.verifiedPrivate) {
+      const repository = await this.api<{ private: boolean }>('')
+      if (repository.private !== true) throw new Error('Choose a private data repository. The public application repository is not a place to store personal records.')
+      this.verifiedPrivate = true
+    }
+    const tree = await this.api<{ sha: string; truncated: boolean; tree: { path: string; sha: string; type: string }[] }>(
+      `/git/trees/${encodeURIComponent(this.connection.branch)}?recursive=1`)
+    if (tree.truncated) throw new Error('The repository tree is too large to load completely. No partial view was loaded.')
+    const entries = tree.tree.filter(item => item.type === 'blob' && /^data\/(tasks|notes|imports|wiki\/(people|teams|topics))\/[^/]+\.md$/.test(item.path))
+    const records: RecordFile[] = []
+    const warnings: string[] = []
+    const ids = new Set<string>()
+    // Small batches avoid a burst of API requests. Immutable blob SHAs form one consistent snapshot.
+    for (let index = 0; index < entries.length; index += 6) {
+      const batch = await Promise.all(entries.slice(index, index + 6).map(async entry => {
+        const cached = this.cache.get(entry.path)
+        if (cached?.sha === entry.sha) return { entry, record: cached }
+        const blob = await this.api<{ content: string; encoding: string }>(`/git/blobs/${entry.sha}`)
+        try {
+          if (blob.encoding !== 'base64') throw new Error('Unsupported file encoding')
+          return { entry, record: parseRecord(decodeUtf8(blob.content), entry.path, entry.sha) }
+        } catch (error) { return { entry, error: error instanceof Error ? error.message : 'Invalid record' } }
+      }))
+      for (const result of batch) {
+        if (!result.record) { warnings.push(`${result.entry.path}: ${result.error}`); continue }
+        if (ids.has(result.record.meta.id)) { warnings.push(`Duplicate ID: ${result.record.meta.id}`); continue }
+        ids.add(result.record.meta.id)
+        records.push(result.record)
+      }
+    }
+    this.cache = new Map(records.map(record => [record.path, record]))
+    return { records, warnings, commit: tree.sha, loadedAt: new Date().toISOString() }
+  }
+
+  async save(record: RecordFile): Promise<RecordFile> {
+    // Recheck before each write: visibility may have changed since the workspace was opened.
+    const repository = await this.api<{ private: boolean }>('')
+    if (repository.private !== true) throw new Error('Saving stopped because the data repository is no longer private. Your draft is preserved.')
+    const next = { ...record, meta: { ...record.meta, updated_at: new Date().toISOString() } }
+    const serialized = serializeRecord(next)
+    const result = await this.api<{ content: { sha: string } }>(`/contents/${record.path.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: `${record.sha ? 'Update' : 'Create'} ${record.meta.kind}: ${record.meta.title}`,
+        content: encodeUtf8(serialized), branch: this.connection.branch,
+        ...(record.sha ? { sha: record.sha } : {}),
+      }),
+    })
+    const saved = { ...next, sha: result.content.sha }
+    this.cache.set(record.path, saved)
+    return saved
+  }
+}
+
+const key = `alex-tasks:connection:v1:${import.meta.env.BASE_URL}`
+export function readConnection(): Connection | null {
+  try {
+    const raw = localStorage.getItem(key) || sessionStorage.getItem(key)
+    if (!raw) return null
+    const value = JSON.parse(raw)
+    if (typeof value.repository !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(value.repository) || typeof value.branch !== 'string' || !value.branch.trim() || typeof value.token !== 'string' || typeof value.remember !== 'boolean') return null
+    return value
+  } catch { return null }
+}
+export function persistConnection(connection: Connection) {
+  forgetConnection()
+  const storage = connection.remember ? localStorage : sessionStorage
+  storage.setItem(key, JSON.stringify(connection))
+}
+export function forgetConnection() {
+  localStorage.removeItem(key)
+  sessionStorage.removeItem(key)
+}
