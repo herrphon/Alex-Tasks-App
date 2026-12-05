@@ -20,7 +20,7 @@ export class GitHubStore implements Store {
   private base: string
   private cache = new Map<string, RecordFile>()
   private verifiedPrivate = false
-  constructor(private connection: Connection, private request: typeof fetch = fetch) {
+  constructor(private connection: Connection, private request: typeof fetch = (input, init) => fetch(input, init)) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(connection.repository)) throw new Error('Use owner/repository')
     if (!connection.branch.trim()) throw new Error('A branch is required')
     this.base = `https://api.github.com/repos/${connection.repository}`

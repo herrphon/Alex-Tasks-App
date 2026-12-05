@@ -6,6 +6,17 @@ const connection = { repository: 'example/private', branch: 'main', token: 'test
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 
 describe('GitHub persistence', () => {
+  it('does not bind native browser fetch to the store instance', async () => {
+    let calls = 0
+    vi.stubGlobal('fetch', function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation')
+      return Promise.resolve(response(++calls === 1 ? { private: true } : { sha: 'tree', truncated: false, tree: [] }))
+    })
+    try {
+      await expect(new GitHubStore(connection).load()).resolves.toMatchObject({ records: [] })
+      expect(calls).toBe(2)
+    } finally { vi.unstubAllGlobals() }
+  })
   it('uses the observed blob SHA for writes and never retries a conflict with a newer SHA', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response({ private: true })).mockResolvedValue(response({}, 409))
     const record = newRecord('task', 'Preserve someone else’s changes'); record.sha = 'observed-version'
