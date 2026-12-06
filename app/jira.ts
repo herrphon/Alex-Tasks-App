@@ -36,7 +36,7 @@ export const jiraTicketSchema = z.object({
 export type JiraTicket = z.infer<typeof jiraTicketSchema>
 
 export const jiraErrorSchema = z.object({
-  code: z.enum(['auth_missing', 'unauthorized', 'forbidden', 'not_found', 'rate_limited', 'redirect', 'network', 'invalid_response', 'server_error']),
+  code: z.enum(['auth_missing', 'automation_unavailable', 'unauthorized', 'forbidden', 'not_found', 'rate_limited', 'redirect', 'network', 'invalid_response', 'server_error']),
   message: z.string(),
 })
 export type JiraErrorInfo = z.infer<typeof jiraErrorSchema>

@@ -39,7 +39,9 @@ The browser highlights unreviewed versions in task rows, Today → Jira Updates 
 
 ## Workflow
 
-Install `.github/workflows/jira-sync.yml` in the private repository. The configured workflow:
+Install `.github/workflows/jira-sync.yml` in the private repository. The repository must be eligible to run the selected GitHub-hosted runner, or have an authorized self-hosted runner. If Enterprise policy disables hosted runners, pause the workflow until an execution location has been selected; a token alone will not fix that restriction.
+
+The configured workflow:
 
 1. Checks out private data and this public sync tool at a pinned commit.
 2. Installs the tool's locked dependencies with no Jira secret available to installation.
