@@ -14,6 +14,8 @@ import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog'
 import { Choice, Field, Notice, StatusBadge } from './components/workspace-ui'
+import { JiraPanel } from './components/jira-panel'
+import type { JiraConfig, JiraSnapshot } from './jira'
 
 export function MarkdownBody({ body }: { body: string }) {
   return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
@@ -34,9 +36,11 @@ type Props = {
   open: (record: RecordFile) => void
   isNew?: boolean
   initialUnsaved?: boolean
+  jiraConfig?: JiraConfig
+  jira?: JiraSnapshot
 }
 
-export default function Editor({ initial, records, repository, branch, save, refresh, close, open, isNew, initialUnsaved }: Props) {
+export default function Editor({ initial, records, repository, branch, save, refresh, close, open, isNew, initialUnsaved, jiraConfig, jira }: Props) {
   const draftKey = `alex-tasks:draft:v1:${repository}:${branch}:${isNew ? ['task', 'note'].includes(initial.meta.kind) ? 'capture' : `new-${initial.meta.kind}` : initial.meta.id}`
   const [record, setRecord] = useState<RecordFile>(() => {
     try {
@@ -155,7 +159,8 @@ export default function Editor({ initial, records, repository, branch, save, ref
             const options = entities(kind).filter(r => r.meta.id !== meta.id)
             return options.length > 0 && <fieldset key={kind}><legend>{field}</legend><div className="flex flex-wrap gap-2">{options.map(option => <Toggle key={option.meta.id} type="button" variant="outline" size="sm" pressed={meta[field].includes(option.meta.id)} onPressedChange={() => toggle(field, option.meta.id)}>{option.meta.title}</Toggle>)}</div></fieldset>
           })}
-          <div className="grid gap-2"><Field label="Links"><Textarea rows={2} value={meta.links.join('\n')} onChange={e => update({ links: e.target.value.split('\n') })} onBlur={() => update({ links: meta.links.map(s => s.trim()).filter(Boolean) })} placeholder="https://…"/></Field><p className="text-xs text-muted-foreground">One HTTP(S) URL per line.</p></div>
+          <div className="grid gap-2"><Field label="Links"><Textarea rows={2} value={meta.links.join('\n')} onChange={e => update({ links: e.target.value.split('\n') })} onBlur={() => update({ links: meta.links.map(s => s.trim()).filter(Boolean) })} placeholder="https://…"/></Field><p className="text-xs text-muted-foreground">One HTTP(S) URL per line.{jiraConfig && ` Jira tracking: ${jiraConfig.base_url}/browse/PROJECT-123. Save the task to include it in the next sync.`}</p></div>
+          {jiraConfig && <JiraPanel record={record} config={jiraConfig} snapshot={jira} markReviewed={versions => update({ jira_seen: { ...meta.jira_seen, ...versions } })}/>}
           <div className="flex items-center justify-between"><Label htmlFor="record-body">Notes & context</Label><Button type="button" variant="ghost" size="sm" onClick={() => setEditing(!editing)}>{editing ? 'Preview' : 'Edit Markdown'}</Button></div>
           {editing ? <Textarea id="record-body" className="min-h-48 font-mono" rows={10} value={record.body} onChange={e => setRecord(r => ({ ...r, body: e.target.value }))} placeholder="Capture the conversation, decision, question, or useful context…"/> : <MarkdownBody body={record.body}/>}
           {related.length > 0 && <section><h3 className="mb-2 text-sm font-medium">Connected context</h3>{related.map(other => <Button key={other.meta.id} type="button" variant="ghost" className="h-auto w-full justify-start whitespace-normal border-b py-3 text-left" onClick={() => open(other)}><FileText/><span className="flex-1">{other.meta.title}</span>{isTask(other) ? <StatusBadge status={other.meta.status}/> : <span className="text-xs text-muted-foreground">{other.meta.kind}</span>}</Button>)}</section>}

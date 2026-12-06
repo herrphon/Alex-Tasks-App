@@ -49,10 +49,15 @@ IDs contain lowercase letters, numbers, hyphens and underscores, starting with a
 - `responsibility`: `Do`, `Follow up`, or `Observe`. This is the owner's action, not a replacement for an external assignee.
 - `roles`: zero or more of `Architecture`, `People Management`, `Development`.
 - `people`, `teams`, `topics`: stable IDs of context records. `related` links other records, such as original notes or parent/child imports. Links are shown in both directions.
-- `links`: HTTP(S) source URLs. No automatic external writes or ticket synchronization in this version.
+- `links`: HTTP(S) source URLs. Jira browse links on open tasks select tickets for read-only synchronization. No external writes.
+- `jira_seen`: map of Jira issue key to last explicitly reviewed snapshot version. Marking a source reviewed never changes personal status, dates or original notes.
 - `disposition` applies to candidates: `Pending`, `Active`, `Reference`, `Ignored`. Only Active candidates behave as tasks. They remain at their original import path, keeping a stable ID.
 - `source` on imported issues records `url`, `number`, `state`, `parent`, `labels`. Source status does not set personal status. Additional source metadata is preserved at the top level.
 - Unknown top-level metadata is round-tripped for future extensions. Original Markdown is preserved verbatim; append dated outcomes rather than replacing source material with summaries.
+
+## Derived Jira data
+
+`config/jira.json` selects the Jira instance. `data/integrations/jira.json` is the private, derived source snapshot; its schema is in `app/jira.ts`. Open tasks with explicit matching Jira browse links are synchronized by Actions. The snapshot is not a task record and is never bundled into the app. See [Jira sync](JIRA_SYNC.md).
 
 ## Wiki and agent work
 

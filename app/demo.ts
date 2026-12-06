@@ -1,5 +1,6 @@
 import { addDays, localDate, newRecord, type RecordFile } from './model'
 import { type Store } from './github'
+import { jiraConfigSchema, type JiraSnapshot } from './jira'
 
 // Synthetic development fixtures only. Vite eliminates this module from production.
 export function demoStore(): Store {
@@ -14,6 +15,7 @@ export function demoStore(): Store {
   review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['Architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
   const followUp = newRecord('task', 'Follow up on the environment request', 'Waiting for an answer from the service desk.')
   followUp.meta = { ...followUp.meta, status: 'Waiting', responsibility: 'Follow up', follow_up: addDays(today, -1), teams: [team.meta.id], next_action: 'Ask whether the missing details are enough' }
+  followUp.meta.links = ['https://jira.example.test/browse/DEMO-1']
   const conversation = newRecord('task', 'Prepare the next team conversation', 'Bring open questions and the recent feedback.')
   conversation.meta = { ...conversation.meta, status: 'Open', focus: true, people: [person.meta.id], roles: ['People Management'], next_action: 'Collect the talking points', due: addDays(today, 2) }
   const check = newRecord('task', 'Check the new build workflow', 'Compare the before and after timings.')
@@ -24,8 +26,21 @@ export function demoStore(): Store {
   const candidate = newRecord('candidate', 'Revisit the shared tooling roadmap', 'Existing issue context remains available.')
   candidate.meta.source = { url: 'https://github.com/example/workspace/issues/1', number: 1, state: 'open', parent: null, labels: ['epic'] }
   let records = [team, person, topic, review, followUp, conversation, check, note, idea, candidate].map(r => ({ ...r, sha: crypto.randomUUID() }))
+  const now = new Date().toISOString()
+  const jiraConfig = jiraConfigSchema.parse({ schema: 1, base_url: 'https://jira.example.test' })
+  const jira: JiraSnapshot = {
+    schema: 1, base_url: jiraConfig.base_url, state: 'ready', last_attempt_at: now, last_success_at: now, run_url: null, error: null,
+    issues: { 'DEMO-1': {
+      key: 'DEMO-1', url: `${jiraConfig.base_url}/browse/DEMO-1`, version: 'synthetic-version-1', changed_at: now,
+      changes: ['Discussion updated'], last_attempt_at: now, last_success_at: now, error: null,
+      ticket: { key: 'DEMO-1', summary: 'Provision the shared environment', status: 'Waiting for support', status_category: 'indeterminate',
+        assignee: { id: 'support', name: 'Example Support' }, reporter: { id: 'reporter', name: 'Example Reporter' }, updated_at: now,
+        comment_total: 1, comments: [{ id: '1', author: 'Example Reporter', body: 'The requested details are now available. Please review the next step.', created_at: now, updated_at: now, truncated: false }],
+      },
+    } },
+  }
   return {
-    async load() { return { records: structuredClone(records), warnings: [], commit: 'demo', loadedAt: new Date().toISOString() } },
+    async load() { return { records: structuredClone(records), warnings: [], commit: 'demo', loadedAt: new Date().toISOString(), jiraConfig, jira } },
     async save(record: RecordFile) {
       const next = { ...record, sha: crypto.randomUUID(), meta: { ...record.meta, updated_at: new Date().toISOString() } }
       records = [...records.filter(r => r.meta.id !== record.meta.id), next]

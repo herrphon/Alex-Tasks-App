@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve, relative } from 'node:path'
 import { parseRecord, type RecordFile } from '../app/model.ts'
+import { jiraConfigPath, jiraConfigSchema, jiraSnapshotPath, jiraSnapshotSchema } from '../app/jira.ts'
 
 const root = resolve(process.argv[2] || '.')
 const records: RecordFile[] = []
@@ -17,6 +18,10 @@ async function walk(directory: string) {
 }
 try { await walk(resolve(root, 'data')) }
 catch (error) { console.error(`Cannot read data directory: ${error}`); process.exit(1) }
+for (const [path, schema] of [[jiraConfigPath, jiraConfigSchema], [jiraSnapshotPath, jiraSnapshotSchema]] as const) {
+  try { schema.parse(JSON.parse(await readFile(resolve(root, path), 'utf8'))) }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') errors.push(`${path}: invalid Jira configuration or snapshot`) }
+}
 const ids = new Set<string>()
 for (const record of records) {
   if (ids.has(record.meta.id)) errors.push(`Duplicate ID: ${record.meta.id}`)

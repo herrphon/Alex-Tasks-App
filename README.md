@@ -22,7 +22,7 @@ On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an o
 - Agent briefs and a shared human/agent file contract.
 - No application backend, analytics, remote fonts, or public data snapshot.
 
-Recurring tasks and automated external-ticket synchronization are the next increment. Links work now; external statuses are not currently synchronized.
+Read-only Jira Data Center synchronization is available through a workflow in the private data repository. It tracks explicit Jira browse links on open personal tasks, shows recent comments and source changes, and leaves personal statuses and follow-ups untouched. See [Jira setup](docs/JIRA_SYNC.md). Recurring tasks and GitHub-issue synchronization remain the next increment.
 
 ## Development
 
@@ -40,6 +40,7 @@ Visit `http://127.0.0.1:5173/?demo=1` for an in-memory synthetic workspace. Demo
 ```sh
 npm run validate-data -- /path/to/private-data-repo
 npm run import-issues -- owner/repository /path/to/private-data-repo
+npm run sync:jira -- /path/to/private-data-repo --dry-run
 ```
 
 The importer uses the authenticated `gh` CLI (`GH_TOKEN` may select the data identity). It preserves descriptions, labels, assignees and parent/sub-issue links as candidates. It never updates source issues, never overwrites existing candidates, and refuses destinations inside this public code repository.

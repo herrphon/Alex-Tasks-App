@@ -63,6 +63,21 @@ describe('GitHub persistence', () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response({ private: true })).mockResolvedValue(response({ truncated: true, tree: [] }))
     await expect(new GitHubStore(connection, request).load()).rejects.toThrow('too large')
   })
+  it('loads Jira configuration from private blobs and reports a malformed snapshot without dropping tasks', async () => {
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ private: true }))
+      .mockResolvedValueOnce(response({ sha: 'tree', truncated: false, tree: [
+        { type: 'blob', path: 'config/jira.json', sha: 'config' },
+        { type: 'blob', path: 'data/integrations/jira.json', sha: 'snapshot' },
+      ] }))
+      .mockResolvedValueOnce(response({ encoding: 'base64', content: encodeUtf8(JSON.stringify({ schema: 1, base_url: 'https://jira.example.test' })) }))
+      .mockResolvedValueOnce(response({ encoding: 'base64', content: encodeUtf8('malformed JSON') }))
+    const result = await new GitHubStore(connection, request).load()
+    expect(result.jiraConfig?.base_url).toBe('https://jira.example.test')
+    expect(result.jira).toBeUndefined()
+    expect(result.warnings).toHaveLength(1)
+    expect(result.records).toEqual([])
+  })
   it('refuses writes to a public repository before transmitting any record content', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(response({ private: false }))
     await expect(new GitHubStore(connection, request).save(newRecord('note', 'Private conversation'))).rejects.toThrow('no longer private')

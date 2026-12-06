@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './com
 import { Badge } from './components/ui/badge'
 import { Choice, Field, Notice, Section, StatusBadge } from './components/workspace-ui'
 import { cn } from './lib/utils'
+import { hasJiraUpdate, type JiraConfig, type JiraSnapshot } from './jira'
+import { JiraSyncStatus } from './components/jira-panel'
 
 const Editor = lazy(() => import('./Editor'))
 
@@ -66,9 +68,10 @@ function dateLabel(value: string, today: string) {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(`${value}T12:00:00`))
 }
 
-function TaskRow({ record, all, today, open, update, busy }: {
+function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira }: {
   record: RecordFile; all: RecordFile[]; today: string; open: (r: RecordFile) => void;
   update: (r: RecordFile, patch: Partial<RecordFile['meta']>) => void; busy: boolean
+  jiraConfig?: JiraConfig; jira?: JiraSnapshot
 }) {
   const meta = record.meta
   const team = all.find(r => r.meta.id === meta.teams[0])
@@ -79,6 +82,7 @@ function TaskRow({ record, all, today, open, update, busy }: {
     <div className="row-labels">{meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
       {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
       <StatusBadge status={meta.status}/>
+      {hasJiraUpdate(record, jiraConfig, jira) && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
     </div>
     {task && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
   </article>
@@ -181,7 +185,8 @@ export default function App() {
       && (role === 'All roles' || meta.roles.includes(role as typeof roles[number]))
       && (team === 'All teams' || meta.teams.includes(team))
   }
-  const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
+  const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
+  const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
   const navigate = (next: View) => { setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams') }
   const pendingImports = records.filter(r => r.meta.kind === 'candidate' && r.meta.disposition === 'Pending').length
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
@@ -199,6 +204,7 @@ export default function App() {
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {notice && <div className="mb-4 flex items-center gap-2 text-sm text-primary" role="status"><Check size={16}/>{notice}<Button variant="ghost" size="icon-sm" aria-label="Dismiss notification" onClick={() => setNotice('')}><X/></Button></div>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
+        <JiraSyncStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/>
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
           {view === 'Today' ? <>
@@ -206,6 +212,7 @@ export default function App() {
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
               <Section title="Follow-ups" icon={<Clock3 size={18}/>} count={sections.followUps.length} hint="Today & overdue">{rows(sections.followUps, 'No follow-ups due. Your waiting items can rest here until it is time.')}</Section>
+              {jiraUpdates.length > 0 && <Section title="Jira Updates" icon={<RefreshCw size={18}/>} count={jiraUpdates.length} hint="Review your next step">{rows(jiraUpdates, '')}</Section>}
               <Section title="Due Soon" icon={<CircleCheck size={18}/>} count={sections.dueSoon.length} hint="Next 7 days & overdue">{rows(sections.dueSoon, 'No deadlines approaching in the next seven days.')}</Section>
             </div><div className="today-secondary"><Section title="Inbox" icon={<Inbox size={18}/>} count={sections.inbox.length}>
               <p className="px-5 pt-4 pb-2 text-xs text-muted-foreground">A landing place, not another to-do list.</p>
@@ -238,6 +245,6 @@ export default function App() {
     </div>
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
     <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>
-    {editor && <Suspense fallback={<div className="editor-loading" role="status">Opening editor…</div>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} refresh={refresh} close={() => setEditor(null)} open={open} isNew={editor.isNew} initialUnsaved={editor.pending}/></Suspense>}
+    {editor && <Suspense fallback={<div className="editor-loading" role="status">Opening editor…</div>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} refresh={refresh} close={() => setEditor(null)} open={open} isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense>}
   </div>
 }

@@ -1,4 +1,5 @@
 import { parseRecord, serializeRecord, type RecordFile, type Snapshot } from './model'
+import { jiraConfigPath, jiraSnapshotPath, jiraConfigSchema, jiraSnapshotSchema } from './jira'
 
 export type Connection = { repository: string; branch: string; token: string; remember: boolean }
 export interface Store {
@@ -19,6 +20,7 @@ export function decodeUtf8(value: string) {
 export class GitHubStore implements Store {
   private base: string
   private cache = new Map<string, RecordFile>()
+  private jsonCache = new Map<string, { sha: string; value: unknown }>()
   private verifiedPrivate = false
   constructor(private connection: Connection, private request: typeof fetch = (input, init) => fetch(input, init)) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(connection.repository)) throw new Error('Use owner/repository')
@@ -82,7 +84,21 @@ export class GitHubStore implements Store {
       }
     }
     this.cache = new Map(records.map(record => [record.path, record]))
-    return { records, warnings, commit: tree.sha, loadedAt: new Date().toISOString() }
+    const readJson = async <T>(path: string, schema: { parse: (value: unknown) => T }): Promise<T | undefined> => {
+      const entry = tree.tree.find(item => item.type === 'blob' && item.path === path)
+      if (!entry) return undefined
+      try {
+        const cached = this.jsonCache.get(path)
+        if (cached?.sha === entry.sha) return schema.parse(cached.value)
+        const blob = await this.api<{ content: string; encoding: string }>(`/git/blobs/${entry.sha}`)
+        if (blob.encoding !== 'base64') throw new Error('Unsupported file encoding')
+        const value = schema.parse(JSON.parse(decodeUtf8(blob.content)))
+        this.jsonCache.set(path, { sha: entry.sha, value })
+        return value
+      } catch { warnings.push(`${path}: Jira integration data could not be loaded. Check its format and refresh.`); return undefined }
+    }
+    const [jiraConfig, jira] = await Promise.all([readJson(jiraConfigPath, jiraConfigSchema), readJson(jiraSnapshotPath, jiraSnapshotSchema)])
+    return { records, warnings, commit: tree.sha, loadedAt: new Date().toISOString(), jiraConfig, jira }
   }
 
   async save(record: RecordFile): Promise<RecordFile> {
