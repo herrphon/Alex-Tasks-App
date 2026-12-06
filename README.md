@@ -2,6 +2,8 @@
 
 A personal task cockpit, hosted as a static React application. Private tasks, notes and wiki pages live in a **separate private GitHub repository**. This repository contains application code only.
 
+The interface uses **shadcn/ui (Radix)** with **Tailwind CSS v4**, React 19, TypeScript and Vite. Component source lives in `app/components/ui`; `components.json` configures the shadcn CLI. Theme tokens live in `app/theme.css`, and application layout/Markdown styles in `app/styles.css`.
+
 ## Use it
 
 Open <https://blog.phon.name/Alex-Tasks-App/> (the hosting account's Pages domain). Enter your private data repository (`owner/repository`), branch (`main`), and a fine-grained GitHub personal access token with **Contents: read and write** for that repository only. Use the GitHub identity that can access the data; it need not be the account hosting the application. An organization may require token approval.
