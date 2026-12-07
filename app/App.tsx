@@ -14,6 +14,7 @@ import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from 
 import { JiraSyncStatus } from './components/jira-panel'
 
 const Editor = lazy(() => import('./Editor'))
+const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
 
 type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics' | 'Imports'
 const navigation = [
@@ -90,8 +91,8 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira }: {
 }
 
 export default function App() {
-  const [connection, setConnection] = useState<Connection | null>(() => readConnection())
-  const [store, setStore] = useState<Store | null>(() => { const value = readConnection(); return value ? new GitHubStore(value) : null })
+  const [connection, setConnection] = useState<Connection | null>(() => demoMode ? null : readConnection())
+  const [store, setStore] = useState<Store | null>(() => { const value = demoMode ? null : readConnection(); return value ? new GitHubStore(value) : null })
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [loading, setLoading] = useState(!!connection)
   const [saving, setSaving] = useState(false)
@@ -133,7 +134,7 @@ export default function App() {
   }, [])
   useEffect(() => {
     // The demo module contains only synthetic data and is excluded from production builds.
-    if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
+    if (import.meta.env.DEV && demoMode) {
       void import('./demo').then(({ demoStore }) => {
         setConnection({ repository: 'demo/workspace', branch: 'main', token: '', remember: false })
         setStore(demoStore())
@@ -190,18 +191,22 @@ export default function App() {
   }
   const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
-  const navigate = (next: View) => { setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams') }
+  const navigate = (next: View) => { setEditor(null); setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams') }
   const pendingImports = records.filter(r => r.meta.kind === 'candidate' && r.meta.disposition === 'Pending').length
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
 
   if (!connection) return <Login connect={connect}/>
-  return <div className="app-shell">
+  return <div className={cn('app-shell', editor && 'has-editor')}>
     <aside className="sidebar"><a className="brand" href="#today" onClick={e => { e.preventDefault(); navigate('Today') }}><span className="brand-mark"><Check size={22}/></span><span>Alex Tasks<span className="brand-subtitle">Your working context</span></span></a>
       <Button className="capture-button max-[760px]:hidden" onClick={() => capture()}><Plus/>Quick Capture</Button>
       <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.inbox.length > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.inbox.length}</Badge>}{name === 'Imports' && pendingImports > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{pendingImports}</Badge>}</Button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
     </aside>
     <div className="workspace"><header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13}/><span>{view}</span></div><div className="topbar-actions"><span className="sync-text">{loading ? 'Refreshing…' : snapshot ? `Read at ${new Date(snapshot.loadedAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}` : 'Not loaded'}</span><Button variant="ghost" size="icon-sm" aria-label="Refresh from GitHub" disabled={loading || saving} onClick={() => void refresh().catch(() => {})}><RefreshCw className={loading ? 'spin' : ''}/></Button></div></header>
+      {editor ? <Suspense fallback={<main className="loading-state" role="status">Opening editor…</main>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh}
+        close={() => setEditor(current => current === editor ? null : current)}
+        open={next => setEditor(current => current === editor ? { record: next, isNew: !next.sha, key: `${next.meta.id}:${next.path}` } : current)}
+        isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
       <main className="main-content"><div className="page-heading"><div><span className="eyebrow">{view === 'Today' ? date : 'Your workspace'}</span><h1>{view}</h1><p>{descriptions[view]}</p></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
         {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
@@ -244,10 +249,9 @@ export default function App() {
             }).sort((a, b) => b.meta.updated_at.localeCompare(a.meta.updated_at)), 'Nothing here yet. Capture a new item or adjust your filters.')}</Card>}
           </>}
         </>}
-      </main><footer className="workspace-footer"><span>Small steps. Clear context.</span><span>Stored in GitHub · Yours to keep.</span></footer>
+      </main><footer className="workspace-footer"><span>Small steps. Clear context.</span><span>Stored in GitHub · Yours to keep.</span></footer></>}
     </div>
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
-    <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>
-    {editor && <Suspense fallback={<div className="editor-loading" role="status">Opening editor…</div>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh} close={() => setEditor(null)} open={open} isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense>}
+    {!editor && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
   </div>
 }

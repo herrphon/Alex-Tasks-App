@@ -81,7 +81,29 @@
   .login-feature { display: flex; align-items: center; gap: 12px; color: var(--muted-foreground); margin: 17px 0; font-size: 13px; }
   .login-feature svg { color: var(--ring); }
   .login-footnote { font-size: 11px; color: var(--muted-foreground); display: block; margin-top: 70px; }
-  .editor-content > * { flex-shrink: 0; }
+  .has-editor { height: 100dvh; overflow: hidden; }
+  .has-editor .workspace { height: 100dvh; min-height: 0; }
+  .has-editor .topbar { flex-shrink: 0; }
+  .document-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--card); }
+  .document-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .document-heading { font-size: 10px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted-foreground); }
+  .document-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .document-paper { min-width: 0; padding: 38px 46px; display: flex; flex-direction: column; gap: 26px; align-self: start; }
+  .document-paper > * { flex-shrink: 0; }
+  .document-paper > .eyebrow { margin-bottom: 0; }
+  .document-title:focus-visible { padding-left: 10px; padding-right: 10px; }
+  .document-action { border-left: 3px solid var(--primary); padding-left: 20px; }
+  .document-notes .markdown { min-height: 256px; padding-top: 16px; font-size: 15px; line-height: 2; }
+  .document-notes textarea:focus-visible { padding-left: 10px; padding-right: 10px; }
+  .document-sources { display: grid; gap: 14px; padding-top: 24px; border-top: 1px solid var(--border); }
+  .document-properties { min-width: 0; padding: 34px 24px; border-left: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; gap: 24px; }
+  .document-properties h2 { font-size: 14px; }
+  .document-properties legend { font-size: 11px; color: var(--muted-foreground); }
+  .document-properties [data-slot=toggle] { white-space: normal; height: auto; min-height: 32px; text-align: left; font-size: 11px; }
+  .document-properties [data-slot=toggle][data-state=on] { border-color: var(--ring); }
+  .document-property-fields { display: grid; gap: 22px; }
+  .document-property-fields input { min-width: 0; width: 100%; }
+  .document-footer { display: flex; align-items: center; gap: 12px; flex-shrink: 0; padding: 16px 28px; border-top: 1px solid var(--border); background: var(--card); }
   .markdown { font-size: 13px; line-height: 1.85; color: var(--muted-foreground); overflow-wrap: anywhere; }
   .markdown h1, .markdown h2, .markdown h3 { font-size: 16px; color: var(--foreground); margin: 16px 0 9px; }
   .markdown p { margin: 8px 0; }
@@ -99,6 +121,8 @@
   .conflict details { margin: 15px 0; }
   @media (min-width: 1550px) { .main-content { padding-top: 48px; } .today-layout { grid-template-columns: minmax(0, 1fr) 310px; } }
   @media (max-width: 1180px) {
+    .document-layout { grid-template-columns: minmax(0, 1fr) 240px; }
+    .document-paper { padding: 30px 28px; }
     .sidebar { width: 200px; padding-left: 15px; padding-right: 15px; }
     .workspace { margin-left: 200px; width: calc(100% - 200px); }
     .main-content { padding: 30px 24px; } .topbar { padding: 0 24px; }
@@ -107,6 +131,18 @@
     .workspace-footer { margin: 0 24px; } .daily-overview > p { display: none; }
   }
   @media (max-width: 760px) {
+    .app-shell.has-editor { display: flex; flex-direction: column; }
+    .has-editor .sidebar { flex-shrink: 0; }
+    .has-editor .workspace { flex: 1; height: auto; min-height: 0; }
+    .document-header { padding: 10px 18px; }
+    .document-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .document-layout { display: block; }
+    .document-paper { padding: 24px; gap: 22px; }
+    .document-properties { border-left: 0; border-top: 1px solid var(--border); padding: 24px; }
+    .document-property-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .document-footer { padding: 12px; gap: 8px; flex-wrap: wrap; }
+    .document-footer > span { flex-basis: 100%; order: -1; text-align: left; margin: 0 8px; }
+    .document-footer > button:last-child { margin-left: auto; }
     .sidebar { position: static; width: 100%; padding: 16px 18px 0; border-right: 0; border-bottom: 1px solid var(--border); }
     .sidebar .brand-subtitle { display: none; } .sidebar .brand-mark { width: 30px; height: 30px; }
     .sidebar nav { display: flex; overflow-x: auto; gap: 4px; padding: 14px 0 10px; scrollbar-width: none; }
