@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, agentBrief, isTask, newRecord, parseRecord, pathFor, serializeRecord, todaySections } from './model'
+import { addDays, agentBrief, connected, convertRecord, isTask, newRecord, parseRecord, pathFor, serializeRecord, todaySections } from './model'
 
 describe('Git-backed record contract', () => {
   it('round-trips Unicode Markdown and preserves agent-added metadata', () => {
@@ -29,6 +29,51 @@ describe('Git-backed record contract', () => {
     candidate.meta.status = 'Waiting'
     expect(isTask(candidate)).toBe(true)
     expect(parseRecord(serializeRecord(candidate), pathFor(candidate.meta)).meta.source?.state).toBe('closed')
+  })
+})
+
+describe('task and note conversion', () => {
+  it('moves the record while preserving its stable identity, original content and incoming links', () => {
+    const note = newRecord('note', 'A conversation', '# Original\nGrüße ☎️\n')
+    note.sha = 'old-blob'
+    note.meta.status = 'Open'
+    note.meta.links = ['https://jira.example.test/browse/DEMO-1']
+    note.meta.custom_context = { original: true }
+    const other = newRecord('task', 'Linked action'); other.meta.related = [note.meta.id]
+    const original = structuredClone(note)
+    const task = convertRecord(note, 'task')
+    expect(task.path).toBe(`data/tasks/${note.meta.id}.md`)
+    expect(task.meta.id).toBe(note.meta.id)
+    expect(task.meta.created_at).toBe(note.meta.created_at)
+    expect(task.meta.custom_context).toEqual({ original: true })
+    expect(task.meta.links).toEqual(note.meta.links)
+    expect(task.body).toBe(note.body)
+    expect(task.sha).toBeUndefined()
+    expect(connected(task, other)).toBe(true)
+    expect(note).toEqual(original)
+    const restored = convertRecord(task, 'note')
+    expect(restored.path).toBe(note.path)
+    expect(restored.body).toBe(note.body)
+    expect(restored.meta.id).toBe(note.meta.id)
+  })
+  it('retains task settings for a round trip but excludes notes from task attention', () => {
+    const task = newRecord('task', 'Follow up')
+    task.meta.status = 'Waiting'; task.meta.focus = true
+    task.meta.follow_up = '2026-12-01'; task.meta.due = '2026-12-08'
+    const note = convertRecord(task, 'note')
+    const attention = todaySections([note], '2026-12-07')
+    expect(attention.focus).toHaveLength(0)
+    expect(attention.followUps).toHaveLength(0)
+    expect(attention.dueSoon).toHaveLength(0)
+    const restored = convertRecord(note, 'task')
+    expect(restored.meta.status).toBe('Waiting')
+    expect(restored.meta.follow_up).toBe('2026-12-01')
+    expect(restored.meta.due).toBe('2026-12-08')
+    expect(restored.meta.focus).toBe(true)
+  })
+  it('does not convert context pages or silently change an already matching kind', () => {
+    expect(() => convertRecord(newRecord('person', 'Example'), 'task')).toThrow('Only tasks and notes')
+    expect(() => convertRecord(newRecord('note', 'Example'), 'note')).toThrow('already')
   })
 })
 

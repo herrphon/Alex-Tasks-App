@@ -64,20 +64,26 @@ export const jiraSnapshotSchema = z.object({
 })
 export type JiraSnapshot = z.infer<typeof jiraSnapshotSchema>
 
-/** Only explicit browse links to the configured Jira instance select tickets. */
-export function jiraKeys(record: RecordFile, config?: JiraConfig): string[] {
-  if (!config || !isOpen(record)) return []
-  const base = new URL(`${config.base_url}/`)
-  const browsePath = `${base.pathname}browse/`
+/** Recognize browse links independently of whether the containing record is synced. */
+export function jiraLinkKeys(record: RecordFile, config?: JiraConfig): string[] {
+  const base = config ? new URL(`${config.base_url}/`) : undefined
   const keys = record.meta.links.flatMap(link => {
     try {
       const url = new URL(link)
-      if (url.origin !== base.origin || url.username || url.password || !url.pathname.startsWith(browsePath)) return []
-      const key = url.pathname.slice(browsePath.length).replace(/\/$/, '')
-      return jiraKeySchema.safeParse(key).success ? [key] : []
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return []
+      const browsePath = base ? `${base.pathname}browse/` : undefined
+      if (base && (url.origin !== base.origin || !url.pathname.startsWith(browsePath!))) return []
+      const key = browsePath ? url.pathname.slice(browsePath.length).replace(/\/$/, '') : url.pathname.match(/\/browse\/([^/]+)\/?$/)?.[1]
+      const parsed = jiraKeySchema.safeParse(key)
+      return parsed.success ? [parsed.data] : []
     } catch { return [] }
   })
   return [...new Set(keys)].sort()
+}
+
+/** Only explicit browse links on eligible tasks select tickets for synchronization. */
+export function jiraKeys(record: RecordFile, config?: JiraConfig): string[] {
+  return config && isOpen(record) ? jiraLinkKeys(record, config) : []
 }
 
 export function jiraEntries(record: RecordFile, config?: JiraConfig, snapshot?: JiraSnapshot): JiraEntry[] {

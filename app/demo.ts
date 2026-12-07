@@ -1,4 +1,4 @@
-import { addDays, localDate, newRecord, type RecordFile } from './model'
+import { addDays, convertRecord, localDate, newRecord, type RecordFile } from './model'
 import { type Store } from './github'
 import { jiraConfigSchema, type JiraSnapshot } from './jira'
 
@@ -22,6 +22,7 @@ export function demoStore(): Store {
   check.meta = { ...check.meta, status: 'Open', roles: ['Development'], due: today, teams: [team.meta.id] }
   const note = newRecord('note', 'Notes from the platform catch-up', 'A useful question about simplifying local setup. Revisit with the team.')
   note.meta.teams = [team.meta.id]
+  note.meta.links = ['https://jira.example.test/browse/DEMO-1']
   const idea = newRecord('task', 'Look into the onboarding feedback')
   const candidate = newRecord('candidate', 'Revisit the shared tooling roadmap', 'Existing issue context remains available.')
   candidate.meta.source = { url: 'https://github.com/example/workspace/issues/1', number: 1, state: 'open', parent: null, labels: ['epic'] }
@@ -43,6 +44,11 @@ export function demoStore(): Store {
     async load() { return { records: structuredClone(records), warnings: [], commit: 'demo', loadedAt: new Date().toISOString(), jiraConfig, jira } },
     async save(record: RecordFile) {
       const next = { ...record, sha: crypto.randomUUID(), meta: { ...record.meta, updated_at: new Date().toISOString() } }
+      records = [...records.filter(r => r.meta.id !== record.meta.id), next]
+      return next
+    },
+    async convert(record, kind) {
+      const next = { ...convertRecord(record, kind), sha: crypto.randomUUID() }
       records = [...records.filter(r => r.meta.id !== record.meta.id), next]
       return next
     },

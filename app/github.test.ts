@@ -5,6 +5,63 @@ import { newRecord, serializeRecord } from './model'
 const connection = { repository: 'example/private', branch: 'main', token: 'test-token', remember: false }
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 
+describe('atomic task and note conversion', () => {
+  const source = () => {
+    const record = newRecord('note', 'Original note', 'Preserve this conversation.\n')
+    record.sha = 'source-sha'
+    return record
+  }
+  function prepare(record: ReturnType<typeof source>, options: { stale?: boolean; occupied?: boolean; race?: boolean } = {}) {
+    return vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ private: true }))
+      .mockResolvedValueOnce(response({ object: { sha: 'observed-head' } }))
+      .mockResolvedValueOnce(response({ tree: { sha: 'observed-tree' } }))
+      .mockResolvedValueOnce(response({ truncated: false, tree: [
+        { path: record.path, sha: options.stale ? 'someone-elses-edit' : record.sha, type: 'blob', mode: '100644' },
+        ...(options.occupied ? [{ path: `data/tasks/${record.meta.id}.md`, sha: 'occupied', type: 'blob', mode: '100644' }] : []),
+      ] }))
+      .mockResolvedValueOnce(response({ sha: 'converted-blob' }))
+      .mockResolvedValueOnce(response({ sha: 'converted-tree' }))
+      .mockResolvedValueOnce(response({ sha: 'converted-commit' }))
+      .mockResolvedValueOnce(options.race ? response({ message: 'Update is not a fast forward' }, 422) : response({ object: { sha: 'converted-commit' } }))
+  }
+  it('deletes the old path and creates the new path in one non-force branch update', async () => {
+    const record = source()
+    const request = prepare(record)
+    const result = await new GitHubStore(connection, request).convert(record, 'task')
+    expect(result.meta.id).toBe(record.meta.id)
+    expect(result.meta.kind).toBe('task')
+    expect(result.body).toBe(record.body)
+    expect(result.sha).toBe('converted-blob')
+    const tree = JSON.parse(request.mock.calls[5][1]!.body as string)
+    expect(tree).toEqual({ base_tree: 'observed-tree', tree: [
+      { path: record.path, mode: '100644', type: 'blob', sha: null },
+      { path: result.path, mode: '100644', type: 'blob', sha: 'converted-blob' },
+    ] })
+    expect(JSON.parse(request.mock.calls[6][1]!.body as string).parents).toEqual(['observed-head'])
+    expect(JSON.parse(request.mock.calls[7][1]!.body as string)).toEqual({ sha: 'converted-commit', force: false })
+    expect(request.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(1)
+    expect(request.mock.calls.some(([url]) => String(url).includes('/contents/'))).toBe(false)
+  })
+  it('does not stage writes when the source changed or the destination is occupied', async () => {
+    const record = source()
+    const stale = prepare(record, { stale: true })
+    await expect(new GitHubStore(connection, stale).convert(record, 'task')).rejects.toBeInstanceOf(ConflictError)
+    expect(stale).toHaveBeenCalledTimes(4)
+    const occupied = prepare(record, { occupied: true })
+    await expect(new GitHubStore(connection, occupied).convert(record, 'task')).rejects.toThrow('already exists')
+    expect(occupied).toHaveBeenCalledTimes(4)
+  })
+  it('does not force or retry after a competing branch update', async () => {
+    const record = source()
+    const request = prepare(record, { race: true })
+    await expect(new GitHubStore(connection, request).convert(record, 'task')).rejects.toBeInstanceOf(ConflictError)
+    expect(request).toHaveBeenCalledTimes(8)
+    expect(record.sha).toBe('source-sha')
+    expect(record.meta.kind).toBe('note')
+  })
+})
+
 describe('GitHub persistence', () => {
   it('does not bind native browser fetch to the store instance', async () => {
     let calls = 0

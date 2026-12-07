@@ -6,6 +6,7 @@ export const statuses = ['Inbox', 'Open', 'In Progress', 'Waiting', 'Done'] as c
 export const kinds = ['task', 'note', 'person', 'team', 'topic', 'candidate'] as const
 export const roles = ['Architecture', 'People Management', 'Development'] as const
 export type Kind = typeof kinds[number]
+export type ConvertibleKind = Extract<Kind, 'task' | 'note'>
 export type Status = typeof statuses[number]
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
@@ -79,6 +80,15 @@ export function newRecord(kind: Kind = 'task', title = '', body = ''): RecordFil
     responsibility: 'Do' as const, next_action: '', disposition: 'Pending' as const,
   }
   return { meta, body, path: pathFor(meta) }
+}
+
+/** Existing IDs are stable: changing kind must not break incoming related/context links. */
+export function convertRecord(record: RecordFile, kind: ConvertibleKind): RecordFile {
+  if (!['task', 'note'].includes(record.meta.kind) || !['task', 'note'].includes(kind)) throw new Error('Only tasks and notes can be converted.')
+  if (record.meta.kind === kind) throw new Error(`This record is already a ${kind}.`)
+  serializeRecord(record)
+  const meta = { ...record.meta, kind, updated_at: new Date().toISOString() }
+  return { meta, body: record.body, path: pathFor(meta) }
 }
 
 export function localDate(date = new Date()): string {

@@ -1,10 +1,11 @@
-import { parseRecord, serializeRecord, type RecordFile, type Snapshot } from './model'
+import { convertRecord, parseRecord, serializeRecord, type ConvertibleKind, type RecordFile, type Snapshot } from './model'
 import { jiraConfigPath, jiraSnapshotPath, jiraConfigSchema, jiraSnapshotSchema } from './jira'
 
 export type Connection = { repository: string; branch: string; token: string; remember: boolean }
 export interface Store {
   load(): Promise<Snapshot>
   save(record: RecordFile): Promise<RecordFile>
+  convert(record: RecordFile, kind: ConvertibleKind): Promise<RecordFile>
 }
 export class ConflictError extends Error {
   constructor() { super('This file changed in GitHub. Your draft is preserved. Reload the latest version and compare before saving again.'); this.name = 'ConflictError' }
@@ -52,6 +53,11 @@ export class GitHubStore implements Store {
         // GitHub also answers a stale SHA with 422 ("does not match"); other 422s are invalid requests.
         if (/does not match|sha/i.test(detail.message ?? '')) throw new ConflictError()
         throw new Error(`GitHub rejected the save${detail.message ? `: ${detail.message}` : ''}. Your draft is preserved.`)
+      }
+      if (response.status === 422 && init?.method === 'PATCH' && path.startsWith('/git/refs/')) {
+        const detail = await response.json().catch(() => ({})) as { message?: string }
+        if (/fast.?forward|reference update failed/i.test(detail.message ?? '')) throw new ConflictError()
+        throw new Error(`GitHub rejected the conversion${detail.message ? `: ${detail.message}` : ''}. Your draft is preserved.`)
       }
       throw new Error(`GitHub returned ${response.status}. Your unsaved changes are still available.`)
     }
@@ -123,6 +129,41 @@ export class GitHubStore implements Store {
     })
     const saved = { ...next, sha: result.content.sha }
     this.cache.set(record.path, saved)
+    return saved
+  }
+
+  async convert(record: RecordFile, kind: ConvertibleKind): Promise<RecordFile> {
+    if (!record.sha) throw new Error('Save this record before converting it.')
+    const next = convertRecord(record, kind)
+    const repository = await this.api<{ private: boolean }>('')
+    if (repository.private !== true) throw new Error('Conversion stopped because the data repository is no longer private. Your draft is preserved.')
+    const branch = this.connection.branch.split('/').map(encodeURIComponent).join('/')
+    const head = await this.api<{ object: { sha: string } }>(`/git/ref/heads/${branch}`)
+    const parent = await this.api<{ tree: { sha: string } }>(`/git/commits/${head.object.sha}`)
+    const tree = await this.api<{ truncated: boolean; tree: { path: string; sha: string; type: string; mode: string }[] }>(`/git/trees/${parent.tree.sha}?recursive=1`)
+    if (tree.truncated) throw new Error('The repository tree is too large to verify this conversion. Nothing was changed.')
+    const source = tree.tree.find(entry => entry.path === record.path)
+    if (!source || source.type !== 'blob' || source.mode !== '100644' || source.sha !== record.sha) throw new ConflictError()
+    if (tree.tree.some(entry => entry.path === next.path)) throw new Error('A file already exists at the conversion destination. Refresh and resolve that record first; nothing was overwritten.')
+
+    // Stage a deletion and creation in ONE tree/commit. No half-converted record is ever visible.
+    const blob = await this.api<{ sha: string }>('/git/blobs', {
+      method: 'POST', body: JSON.stringify({ content: serializeRecord(next), encoding: 'utf-8' }),
+    })
+    const replacement = await this.api<{ sha: string }>('/git/trees', {
+      method: 'POST', body: JSON.stringify({ base_tree: parent.tree.sha, tree: [
+        { path: record.path, mode: '100644', type: 'blob', sha: null },
+        { path: next.path, mode: '100644', type: 'blob', sha: blob.sha },
+      ] }),
+    })
+    const commit = await this.api<{ sha: string }>('/git/commits', {
+      method: 'POST', body: JSON.stringify({ message: `Convert ${record.meta.kind} to ${kind}: ${record.meta.title}`, tree: replacement.sha, parents: [head.object.sha] }),
+    })
+    // A competing push makes this non-fast-forward. Never force or silently retry an old draft.
+    await this.api(`/git/refs/heads/${branch}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) })
+    const saved = { ...next, sha: blob.sha }
+    this.cache.delete(record.path)
+    this.cache.set(saved.path, saved)
     return saved
   }
 }

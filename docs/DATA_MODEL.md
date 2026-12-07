@@ -39,6 +39,14 @@ Original conversation and useful context go here.
 
 IDs contain lowercase letters, numbers, hyphens and underscores, starting with a letter or number. Use `<kind>-<UUID>` for new records. Never rename IDs after linking them. The path must agree with the ID and kind.
 
+## Converting tasks and notes
+
+Saved `task` and `note` records can be converted in the editor. Conversion changes `kind` and moves the file to the corresponding directory in a single Git tree/commit. It preserves the existing ID, original creation time, body, links, context references and unknown metadata. Therefore an existing ID's prefix describes its original creation kind, not necessarily its current kind; for example, a converted note may live at `data/tasks/note-<UUID>.md`. New unsaved captures still receive the prefix of their selected kind.
+
+Status and task settings are retained, including focus, follow-up, deadline and Jira review versions. Those settings do not activate task views or synchronization while the record is a note. A converted Done note stays Done until explicitly reopened. `Create linked task` remains a separate action that creates another record rather than converting this one.
+
+Conversion verifies the original blob SHA and destination, then updates the branch without force. A stale file, occupied destination or competing push prevents publication and keeps the draft available for reconciliation.
+
 ## Fields and semantics
 
 - Required: `schema`, `id`, `kind`, `title`, `created_at`, `updated_at`. Timestamps are ISO UTC strings. Titles are 1–300 characters.

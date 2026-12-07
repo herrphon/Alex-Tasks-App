@@ -25,6 +25,7 @@ Put full `https://jira.example.test/jira/browse/PROJECT-123` URLs in a task's `l
 
 - Only `task` records and `candidate` records with `disposition: Active` are eligible.
 - Done tasks, notes, pending/reference/ignored imports, prose mentions and links to other hosts/context paths are excluded.
+- Notes containing Jira browse links show a **Jira not synced** badge and an editor notice. Use **Convert to task** on a saved note to move that record into task tracking; its status must be outside Done. **Convert to note** removes it from Jira selection on the next sync, while preserving the record's content and identity.
 - Repeated links and multiple tasks referencing the same issue produce one Jira request sequence.
 - Saving a new or changed task triggers the configured workflow; a scheduled run catches subsequent Jira changes.
 - Removing the last eligible link removes that issue from the next snapshot. Git history still contains prior snapshots.

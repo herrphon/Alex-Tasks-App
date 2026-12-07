@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './com
 import { Badge } from './components/ui/badge'
 import { Choice, Field, Notice, Section, StatusBadge } from './components/workspace-ui'
 import { cn } from './lib/utils'
-import { hasJiraUpdate, type JiraConfig, type JiraSnapshot } from './jira'
+import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { JiraSyncStatus } from './components/jira-panel'
 
 const Editor = lazy(() => import('./Editor'))
@@ -83,6 +83,7 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira }: {
       {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
       <StatusBadge status={meta.status}/>
       {hasJiraUpdate(record, jiraConfig, jira) && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
+      {meta.kind === 'note' && jiraLinkKeys(record).length > 0 && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
     </div>
     {task && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
   </article>
@@ -151,16 +152,16 @@ export default function App() {
     revision.current++
     forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setEditor(null); setError(''); setQuery('')
   }
-  const open = (record: RecordFile) => setEditor({ record, isNew: !record.sha, key: record.meta.id })
+  const open = (record: RecordFile) => setEditor({ record, isNew: !record.sha, key: `${record.meta.id}:${record.path}` })
   const capture = (kind: Kind = 'task') => open(newRecord(kind))
-  const save = async (record: RecordFile) => {
+  const persist = async (write: () => Promise<RecordFile>) => {
     if (!store) throw new Error('Connect to GitHub first')
     if (writeInFlight.current) throw new Error('Another save is in progress. Your draft is preserved; try again in a moment.')
     writeInFlight.current = true
     revision.current++
     setSaving(true)
     try {
-      const result = await store.save(record)
+      const result = await write()
       if (activeStore.current !== store) return result
       setSnapshot(previous => previous ? {
         ...previous,
@@ -170,12 +171,14 @@ export default function App() {
       return result
     } finally { writeInFlight.current = false; setSaving(false) }
   }
+  const save = (record: RecordFile) => persist(() => store!.save(record))
+  const convert = (record: RecordFile, kind: 'task' | 'note') => persist(() => store!.convert(record, kind))
   const update = async (record: RecordFile, patch: Partial<RecordFile['meta']>) => {
     setError('')
     try { await save({ ...record, meta: { ...record.meta, ...patch } }) }
     catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save')
-      setEditor({ record: { ...record, meta: { ...record.meta, ...patch } }, isNew: false, key: record.meta.id, pending: true })
+      setEditor({ record: { ...record, meta: { ...record.meta, ...patch } }, isNew: false, key: `${record.meta.id}:${record.path}`, pending: true })
     }
   }
   const matches = (record: RecordFile) => {
@@ -245,6 +248,6 @@ export default function App() {
     </div>
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
     <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>
-    {editor && <Suspense fallback={<div className="editor-loading" role="status">Opening editor…</div>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} refresh={refresh} close={() => setEditor(null)} open={open} isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense>}
+    {editor && <Suspense fallback={<div className="editor-loading" role="status">Opening editor…</div>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh} close={() => setEditor(null)} open={open} isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense>}
   </div>
 }

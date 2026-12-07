@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Check, Copy, ExternalLink, FileText, Save, X } from 'lucide-react'
+import { ArrowRightLeft, Check, Copy, ExternalLink, FileText, Save, X } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, statuses, type Kind, type Meta, type RecordFile } from './model'
+import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, statuses, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
 import { ConflictError } from './github'
 import { Button } from './components/ui/button'
 import { Checkbox } from './components/ui/checkbox'
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from './compone
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog'
 import { Choice, Field, Notice, StatusBadge } from './components/workspace-ui'
 import { JiraPanel } from './components/jira-panel'
-import type { JiraConfig, JiraSnapshot } from './jira'
+import { jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 
 export function MarkdownBody({ body }: { body: string }) {
   return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
@@ -31,6 +31,7 @@ type Props = {
   repository: string
   branch: string
   save: (record: RecordFile) => Promise<RecordFile>
+  convert: (record: RecordFile, kind: ConvertibleKind) => Promise<RecordFile>
   refresh: () => Promise<void>
   close: () => void
   open: (record: RecordFile) => void
@@ -40,7 +41,7 @@ type Props = {
   jira?: JiraSnapshot
 }
 
-export default function Editor({ initial, records, repository, branch, save, refresh, close, open, isNew, initialUnsaved, jiraConfig, jira }: Props) {
+export default function Editor({ initial, records, repository, branch, save, convert, refresh, close, open, isNew, initialUnsaved, jiraConfig, jira }: Props) {
   // A blank Quick Capture shares one recoverable slot; prefilled new records (e.g. linked tasks) keep their own draft.
   const blankCapture = isNew && ['task', 'note'].includes(initial.meta.kind) && !initial.meta.title && !initial.body && !initial.meta.related.length
   const draftKey = `alex-tasks:draft:v1:${repository}:${branch}:${blankCapture ? 'capture' : initial.meta.id}`
@@ -68,6 +69,7 @@ export default function Editor({ initial, records, repository, branch, save, ref
   const dirty = !!initialUnsaved || JSON.stringify(record) !== starting.current
   const saved = useRef(false)
   const meta = record.meta
+  const noteJiraKeys = meta.kind === 'note' ? jiraLinkKeys(record) : []
 
   useEffect(() => {
     if (saved.current || !dirty) return
@@ -109,6 +111,19 @@ export default function Editor({ initial, records, repository, branch, save, ref
     try { await navigator.clipboard.writeText(agentBrief(record, records, repository)); setCopied(true) }
     catch { setError('Clipboard access is unavailable. Use the Agent brief text below.') }
   }
+  const handleConvert = async () => {
+    const kind = meta.kind === 'note' ? 'task' : 'note'
+    setBusy(true); setError(''); setConflict(false)
+    try {
+      const result = await convert({ ...record, meta: { ...meta, links: meta.links.map(link => link.trim()).filter(Boolean) } }, kind)
+      saved.current = true
+      sessionStorage.removeItem(draftKey)
+      open(result)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not convert. Your draft is preserved.')
+      setConflict(error instanceof ConflictError)
+    } finally { setBusy(false) }
+  }
   const useLatest = async () => {
     setBusy(true)
     try { await refresh() } catch (error) { setError(String(error)) }
@@ -116,13 +131,14 @@ export default function Editor({ initial, records, repository, branch, save, ref
   }
   const latest = records.find(r => r.meta.id === meta.id)
   const changedRemotely = !!latest && latest.sha !== record.sha
+  const movedRemotely = !!latest && latest.path !== record.path
 
   return <Dialog open onOpenChange={value => { if (!value && !busy) close() }}>
     <DialogContent showCloseButton={false} className="editor flex max-h-dvh max-w-full flex-col gap-0 overflow-hidden rounded-none bg-card p-0 sm:max-h-[calc(100dvh-3rem)] sm:max-w-[760px] sm:rounded-xl"
       onInteractOutside={event => event.preventDefault()}
       onEscapeKeyDown={event => { if (busy || confirmation) event.preventDefault() }}
       onCloseAutoFocus={event => { event.preventDefault(); if (returnFocus.current instanceof HTMLElement && returnFocus.current.isConnected) returnFocus.current.focus() }}>
-      <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <form onSubmit={handleSave} aria-busy={busy} className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <header className="flex shrink-0 items-start justify-between gap-4 border-b p-5 sm:px-7">
           <div className="min-w-0"><span className="eyebrow">{isNew ? 'Quick capture' : meta.kind === 'candidate' ? 'Import candidate' : meta.kind}</span>
             <DialogTitle className="text-xl leading-snug break-words">{isNew ? ['task', 'note'].includes(meta.kind) ? 'Make room in your head.' : `New ${meta.kind}` : initial.meta.title}</DialogTitle>
@@ -130,13 +146,17 @@ export default function Editor({ initial, records, repository, branch, save, ref
           </div>
           <Button type="button" variant="ghost" size="icon" aria-label="Close editor" disabled={busy} onClick={close}><X /></Button>
         </header>
-        <div className="editor-content flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5 sm:p-7">
+        <div inert={busy} className="editor-content flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5 sm:p-7">
           {dirty && !isNew && <Notice className="mb-0">Unsaved draft restored or in progress. Save to update GitHub.</Notice>}
           {storageError && <Notice className="mb-0">Device storage is unavailable. Keep this window open until your draft is saved.</Notice>}
           {isNew && ['task', 'note'].includes(meta.kind) && <Tabs value={meta.kind} onValueChange={value => setRecord(r => {
             const kind = value as 'task' | 'note'; const nextMeta = { ...r.meta, kind, id: r.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...r, meta: nextMeta, path: pathFor(nextMeta) }
           })}><TabsList aria-label="Capture type"><TabsTrigger value="task">Task</TabsTrigger><TabsTrigger value="note">Note</TabsTrigger></TabsList></Tabs>}
           <Field label="Title"><Input required maxLength={300} autoFocus={isNew} value={meta.title} placeholder="What needs your attention?" onChange={e => update({ title: e.target.value })} /></Field>
+          {!isNew && (meta.kind === 'task' || meta.kind === 'note') && <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
+            <div className="min-w-0 flex-1"><p className="text-xs font-medium">Record type: {meta.kind === 'task' ? 'Task' : 'Note'}</p><p className="mt-1 text-xs text-muted-foreground">Convert this record while keeping its content, identity and connections.</p></div>
+            <Button type="button" variant="outline" size="sm" disabled={busy || movedRemotely || !meta.title.trim()} onClick={handleConvert}><ArrowRightLeft/>{dirty ? 'Save & convert' : 'Convert'} to {meta.kind === 'task' ? 'note' : 'task'}</Button>
+          </div>}
           {meta.kind === 'candidate' && <>
             <Field label="Import decision"><Choice label="Import decision" value={meta.disposition} onValueChange={value => update({ disposition: value as Meta['disposition'], ...(value === 'Active' && meta.disposition !== 'Active' ? { status: 'Open' } : {}) })} options={[
               { value: 'Pending', label: 'Pending — decide later' }, { value: 'Active', label: 'Active — track as a task' }, { value: 'Reference', label: 'Reference — keep for context' }, { value: 'Ignored', label: 'Ignored — leave out of active work' },
@@ -161,7 +181,8 @@ export default function Editor({ initial, records, repository, branch, save, ref
             const options = entities(kind).filter(r => r.meta.id !== meta.id)
             return options.length > 0 && <fieldset key={kind}><legend>{field}</legend><div className="flex flex-wrap gap-2">{options.map(option => <Toggle key={option.meta.id} type="button" variant="outline" size="sm" pressed={meta[field].includes(option.meta.id)} onPressedChange={() => toggle(field, option.meta.id)}>{option.meta.title}</Toggle>)}</div></fieldset>
           })}
-          <div className="grid gap-2"><Field label="Links"><Textarea rows={2} value={meta.links.join('\n')} onChange={e => update({ links: e.target.value.split('\n') })} onBlur={() => update({ links: meta.links.map(s => s.trim()).filter(Boolean) })} placeholder="https://…"/></Field><p className="text-xs text-muted-foreground">One HTTP(S) URL per line.{jiraConfig && ` Jira tracking: ${jiraConfig.base_url}/browse/PROJECT-123. Save the task to include it in the next sync.`}</p></div>
+          <div className="grid gap-2"><Field label="Links"><Textarea rows={2} value={meta.links.join('\n')} onChange={e => update({ links: e.target.value.split('\n') })} onBlur={() => update({ links: meta.links.map(s => s.trim()).filter(Boolean) })} placeholder="https://…"/></Field><p className="text-xs text-muted-foreground">One HTTP(S) URL per line.{jiraConfig && meta.kind !== 'note' && ` Jira tracking: ${jiraConfig.base_url}/browse/PROJECT-123. Save the task to include it in the next sync.`}</p></div>
+          {noteJiraKeys.length > 0 && <Notice className="mb-0 border-amber-300 bg-amber-50 [&_[data-slot=alert-description]]:text-amber-900"><strong>Jira links on notes are not synced.</strong><span>{noteJiraKeys.join(', ')} will not be fetched for this note. Convert it to a task to track these tickets. Only tasks not marked Done with links to your configured Jira instance are synced.</span></Notice>}
           {jiraConfig && <JiraPanel record={record} config={jiraConfig} snapshot={jira} markReviewed={versions => update({ jira_seen: { ...meta.jira_seen, ...versions } })}/>}
           <div className="flex items-center justify-between"><Label htmlFor="record-body">Notes & context</Label><Button type="button" variant="ghost" size="sm" onClick={() => setEditing(!editing)}>{editing ? 'Preview' : 'Edit Markdown'}</Button></div>
           {editing ? <Textarea id="record-body" className="min-h-48 font-mono" rows={10} value={record.body} onChange={e => setRecord(r => ({ ...r, body: e.target.value }))} placeholder="Capture the conversation, decision, question, or useful context…"/> : <MarkdownBody body={record.body}/>}
@@ -176,6 +197,7 @@ export default function Editor({ initial, records, repository, branch, save, ref
           {error && <Notice destructive className="mb-0">{error}</Notice>}
           {(conflict || changedRemotely) && <div className="conflict">
             <h3>Compare before replacing</h3><p>Your draft remains above. Load the current GitHub version, then deliberately reconcile the changes.</p>
+            {movedRemotely && latest && <p>This record was converted to a {latest.meta.kind} in GitHub. Reconciling keeps that record type and location while preserving your draft content.</p>}
             <Button type="button" variant="outline" disabled={busy} onClick={useLatest}>Load latest version</Button>
             {changedRemotely && latest && <><details><summary>Latest GitHub content</summary><pre>{serializeRecord(latest)}</pre></details><Button type="button" variant="outline" onClick={() => setConfirmation('reconcile')}>I have reconciled my draft</Button></>}
           </div>}
@@ -183,7 +205,7 @@ export default function Editor({ initial, records, repository, branch, save, ref
         <footer className="editor-footer flex shrink-0 items-center gap-3 border-t bg-muted/40 p-4 sm:px-7">
           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => dirty ? setConfirmation('discard') : discard()}>{dirty || isNew ? 'Discard draft' : 'Close'}</Button>
           <span className="ml-auto text-right text-[11px] text-muted-foreground">{busy ? 'Saving to GitHub…' : dirty || isNew ? 'Not saved to GitHub yet' : 'Saved in GitHub'}</span>
-          <Button type="submit" disabled={busy || !meta.title.trim()}><Save/>{busy ? 'Saving…' : 'Save'}</Button>
+          <Button type="submit" disabled={busy || movedRemotely || !meta.title.trim()}><Save/>{busy ? 'Saving…' : 'Save'}</Button>
         </footer>
       </form>
       <AlertDialog open={confirmation !== null} onOpenChange={value => { if (!value) setConfirmation(null) }}>
@@ -193,7 +215,7 @@ export default function Editor({ initial, records, repository, branch, save, ref
           </AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Keep editing</AlertDialogCancel><AlertDialogAction variant={confirmation === 'discard' ? 'destructive' : 'default'} onClick={() => {
             if (confirmation === 'discard') discard()
-            else if (latest) { setRecord(r => ({ ...r, sha: latest.sha })); setConflict(false); setError(''); setConfirmation(null) }
+            else if (latest) { setRecord(r => ({ ...r, sha: latest.sha, path: latest.path, meta: { ...r.meta, kind: latest.meta.kind } })); setConflict(false); setError(''); setConfirmation(null) }
           }}>{confirmation === 'discard' ? 'Discard draft' : 'Use reconciled draft'}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

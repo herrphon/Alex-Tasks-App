@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { newRecord } from '../../app/model'
-import { hasJiraUpdate, jiraConfigSchema, jiraKeys, jiraReviewVersions, type JiraTicket } from '../../app/jira'
+import { hasJiraUpdate, jiraConfigSchema, jiraKeys, jiraLinkKeys, jiraReviewVersions, type JiraTicket } from '../../app/jira'
 import { JiraRequestError } from './jira-client'
 import { syncJira } from './jira-sync'
 
@@ -20,6 +20,15 @@ const task = () => {
 }
 
 describe('explicit Jira selection', () => {
+  it('recognizes Jira links on notes for warnings without selecting the notes for sync', () => {
+    const note = newRecord('note', 'A Jira reference')
+    note.meta.links = ['https://jira.example.test/jira/browse/DEMO-1', 'https://other.example/browse/OTHER-2', 'https://example.test/docs']
+    expect(jiraLinkKeys(note)).toEqual(['DEMO-1', 'OTHER-2'])
+    expect(jiraLinkKeys(note, config)).toEqual(['DEMO-1'])
+    expect(jiraKeys(note, config)).toEqual([])
+    note.meta.kind = 'task'; note.meta.status = 'Open'
+    expect(jiraKeys(note, config)).toEqual(['DEMO-1'])
+  })
   it('matches only browse URLs for the configured origin and context path', () => {
     const record = task()
     record.meta.links.push(

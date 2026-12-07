@@ -20,6 +20,7 @@ On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an o
 - Separate follow-up dates and deadlines, roles and context links.
 - Markdown notes and wiki, safe preview, direct GitHub editing, stale-write detection.
 - Agent briefs and a shared human/agent file contract.
+- Note ↔ task conversion in one Git commit, preserving record IDs and linked context; explicit Jira-sync notices on notes.
 - No application backend, analytics, remote fonts, or public data snapshot.
 
 Read-only Jira Data Center synchronization is available through a workflow in the private data repository. It tracks explicit Jira browse links on open personal tasks, shows recent comments and source changes, and leaves personal statuses and follow-ups untouched. See [Jira setup](docs/JIRA_SYNC.md). Recurring tasks and GitHub-issue synchronization remain the next increment.
