@@ -41,7 +41,9 @@ type Props = {
 }
 
 export default function Editor({ initial, records, repository, branch, save, refresh, close, open, isNew, initialUnsaved, jiraConfig, jira }: Props) {
-  const draftKey = `alex-tasks:draft:v1:${repository}:${branch}:${isNew ? ['task', 'note'].includes(initial.meta.kind) ? 'capture' : `new-${initial.meta.kind}` : initial.meta.id}`
+  // A blank Quick Capture shares one recoverable slot; prefilled new records (e.g. linked tasks) keep their own draft.
+  const blankCapture = isNew && ['task', 'note'].includes(initial.meta.kind) && !initial.meta.title && !initial.body && !initial.meta.related.length
+  const draftKey = `alex-tasks:draft:v1:${repository}:${branch}:${blankCapture ? 'capture' : initial.meta.id}`
   const [record, setRecord] = useState<RecordFile>(() => {
     try {
       const saved = sessionStorage.getItem(draftKey)
@@ -132,7 +134,7 @@ export default function Editor({ initial, records, repository, branch, save, ref
           {dirty && !isNew && <Notice className="mb-0">Unsaved draft restored or in progress. Save to update GitHub.</Notice>}
           {storageError && <Notice className="mb-0">Device storage is unavailable. Keep this window open until your draft is saved.</Notice>}
           {isNew && ['task', 'note'].includes(meta.kind) && <Tabs value={meta.kind} onValueChange={value => setRecord(r => {
-            const nextMeta = { ...r.meta, kind: value as 'task' | 'note' }; return { ...r, meta: nextMeta, path: pathFor(nextMeta) }
+            const kind = value as 'task' | 'note'; const nextMeta = { ...r.meta, kind, id: r.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...r, meta: nextMeta, path: pathFor(nextMeta) }
           })}><TabsList aria-label="Capture type"><TabsTrigger value="task">Task</TabsTrigger><TabsTrigger value="note">Note</TabsTrigger></TabsList></Tabs>}
           <Field label="Title"><Input required maxLength={300} autoFocus={isNew} value={meta.title} placeholder="What needs your attention?" onChange={e => update({ title: e.target.value })} /></Field>
           {meta.kind === 'candidate' && <>

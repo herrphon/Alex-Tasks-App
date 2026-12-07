@@ -29,6 +29,15 @@ describe('GitHub persistence', () => {
     expect(payload.branch).toBe('main')
     expect(payload.content).not.toContain('test-token')
   })
+  it('distinguishes stale-SHA 422 responses from invalid requests', async () => {
+    const record = newRecord('task', 'Check errors'); record.sha = 'old'
+    const stale = vi.fn<typeof fetch>().mockResolvedValueOnce(response({ private: true })).mockResolvedValue(response({ message: 'abc does not match def' }, 422))
+    await expect(new GitHubStore(connection, stale).save(record)).rejects.toBeInstanceOf(ConflictError)
+    const invalid = vi.fn<typeof fetch>().mockResolvedValueOnce(response({ private: true })).mockResolvedValue(response({ message: 'Invalid request' }, 422))
+    const error = await new GitHubStore(connection, invalid).save(record).catch(e => e)
+    expect(error).not.toBeInstanceOf(ConflictError)
+    expect(error.message).toContain('Invalid request')
+  })
   it('creates without SHA, preserves Unicode and returns the confirmed revision', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response({ private: true })).mockResolvedValue(response({ content: { sha: 'saved' } }))
     const record = newRecord('note', 'Notiz ☎️', 'Grüße aus dem Gespräch')

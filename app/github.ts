@@ -46,7 +46,13 @@ export class GitHubStore implements Store {
       if (response.status === 401) throw new Error('Your token has expired or is invalid. Disconnect and reconnect with a new token.')
       if (response.status === 403 || response.status === 429) throw new Error('GitHub denied access or its rate limit was reached. Check token permissions, organization approval, and try again later.')
       if (response.status === 404) throw new Error('Repository, branch or file not found. Check the repository name and token access.')
-      if (response.status === 409 || response.status === 422 && init?.method === 'PUT') throw new ConflictError()
+      if (response.status === 409) throw new ConflictError()
+      if (response.status === 422 && init?.method === 'PUT') {
+        const detail = await response.json().catch(() => ({})) as { message?: string }
+        // GitHub also answers a stale SHA with 422 ("does not match"); other 422s are invalid requests.
+        if (/does not match|sha/i.test(detail.message ?? '')) throw new ConflictError()
+        throw new Error(`GitHub rejected the save${detail.message ? `: ${detail.message}` : ''}. Your draft is preserved.`)
+      }
       throw new Error(`GitHub returned ${response.status}. Your unsaved changes are still available.`)
     }
     return response.json() as Promise<T>
