@@ -150,4 +150,77 @@ describe('GitHub persistence', () => {
     expect(request).toHaveBeenCalledTimes(1)
     expect(request.mock.calls[0][1]?.body).toBeUndefined()
   })
+  it('batches multiple missing blobs via GraphQL and falls back to REST when GraphQL fails', async () => {
+    const first = newRecord('task', 'First batched task')
+    const second = newRecord('note', 'Second batched note')
+    const sha1 = '1'.repeat(40)
+    const sha2 = '2'.repeat(40)
+    const jiraSha = '3'.repeat(40)
+    const gqlRequest = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ private: true }))
+      .mockResolvedValueOnce(response({ sha: 'tree-gql', truncated: false, tree: [
+        { type: 'blob', path: first.path, sha: sha1 },
+        { type: 'blob', path: second.path, sha: sha2 },
+        { type: 'blob', path: 'config/jira.json', sha: jiraSha },
+      ] }))
+      .mockResolvedValueOnce(response({ data: { repository: {
+        b0: { oid: sha1, text: serializeRecord(first) },
+        b1: { oid: sha2, text: serializeRecord(second) },
+        b2: { oid: jiraSha, text: JSON.stringify({ schema: 1, base_url: 'https://jira.example.test' }) },
+      } } }))
+    const loaded = await new GitHubStore(connection, gqlRequest).load()
+    expect(loaded.records).toHaveLength(2)
+    expect(loaded.jiraConfig?.base_url).toBe('https://jira.example.test')
+    expect(gqlRequest).toHaveBeenCalledTimes(3)
+    expect(String(gqlRequest.mock.calls[2][0])).toBe('https://api.github.com/graphql')
+
+    // Automatic fallback to REST when GraphQL fails or omits a blob
+    const fallbackRequest = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ private: true }))
+      .mockResolvedValueOnce(response({ sha: 'tree-fallback', truncated: false, tree: [
+        { type: 'blob', path: first.path, sha: sha1 },
+        { type: 'blob', path: second.path, sha: sha2 },
+      ] }))
+      .mockResolvedValueOnce(response({ message: 'GraphQL unavailable' }, 502))
+      .mockResolvedValueOnce(response({ encoding: 'base64', content: encodeUtf8(serializeRecord(first)) }))
+      .mockResolvedValueOnce(response({ encoding: 'base64', content: encodeUtf8(serializeRecord(second)) }))
+    const fallback = await new GitHubStore(connection, fallbackRequest).load()
+    expect(fallback.records).toHaveLength(2)
+    expect(fallbackRequest).toHaveBeenCalledTimes(5)
+    expect(fallbackRequest.mock.calls[3][1]?.cache).toBe('default')
+    expect(fallbackRequest.mock.calls[1][1]?.cache).toBe('no-store')
+  })
+  it('uses persistent SHA blob cache across store instances and prunes stale entries', async () => {
+    const memory = new Map<string, string>([['stale'.padEnd(40, '0'), 'old content']])
+    const persistentCache = {
+      async getMany(shas: string[]) {
+        const out = new Map<string, string>()
+        for (const sha of shas) { const hit = memory.get(sha); if (hit !== undefined) out.set(sha, hit) }
+        return out
+      },
+      async setMany(entries: Iterable<[string, string]>) { for (const [k, v] of entries) memory.set(k, v) },
+      async prune(active: Set<string>) { for (const key of Array.from(memory.keys())) if (!active.has(key)) memory.delete(key) },
+      async clear() { memory.clear() },
+    }
+    const task = newRecord('task', 'Cached across reloads')
+    const sha = 'a'.repeat(40)
+    const coldRequest = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ private: true }))
+      .mockResolvedValueOnce(response({ sha: 'tree-1', truncated: false, tree: [{ type: 'blob', path: task.path, sha }] }))
+      .mockResolvedValueOnce(response({ encoding: 'base64', content: encodeUtf8(serializeRecord(task)) }))
+    const cold = await new GitHubStore(connection, coldRequest, persistentCache).load()
+    expect(cold.records).toHaveLength(1)
+    expect(coldRequest).toHaveBeenCalledTimes(3)
+    expect(memory.has(sha)).toBe(true)
+    expect(memory.has('stale'.padEnd(40, '0'))).toBe(false)
+
+    // New GitHubStore instance (simulating page reload) hits persistent cache with 0 blob fetches
+    const warmRequest = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ private: true }))
+      .mockResolvedValueOnce(response({ sha: 'tree-1', truncated: false, tree: [{ type: 'blob', path: task.path, sha }] }))
+    const warm = await new GitHubStore(connection, warmRequest, persistentCache).load()
+    expect(warm.records).toHaveLength(1)
+    expect(warm.records[0].meta.title).toBe('Cached across reloads')
+    expect(warmRequest).toHaveBeenCalledTimes(2)
+  })
 })
