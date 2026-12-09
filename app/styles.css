@@ -34,7 +34,6 @@
   .sync-text { font-size: 11px; color: var(--muted-foreground); }
   .main-content { max-width: 1540px; width: 100%; margin: 0 auto; padding: 38px 36px 48px; flex: 1; }
   .page-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; gap: 15px; }
-  .page-heading p { color: var(--muted-foreground); font-size: 13px; margin-top: 8px; }
   .heading-add { margin-top: 15px; }
   .daily-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 29px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 17px 0; margin-bottom: 27px; }
   .daily-overview > div { display: flex; align-items: baseline; gap: 8px; }
@@ -185,7 +184,7 @@
     .nav-link { width: auto; margin: 0; } .nav-divider { margin: 0; }
     .app-shell { display: block; } .workspace { margin-left: 0; width: 100%; min-height: calc(100dvh - 121px); }
     .topbar { height: 43px; padding: 0 19px; } .main-content { padding: 28px 18px 85px; }
-    .page-heading { margin-bottom: 23px; } h1 { font-size: 30px; } .page-heading p { font-size: 12px; }
+    .page-heading { margin-bottom: 23px; } h1 { font-size: 30px; }
     .daily-overview { gap: 20px; padding: 13px 0; margin-bottom: 20px; } .daily-overview > div { flex-direction: column; gap: 1px; }
     .daily-overview > div > span:not(.overview-number) { font-size: 11px; }
     .jira-overview-status { flex-basis: 100%; display: flex; justify-content: flex-end; }

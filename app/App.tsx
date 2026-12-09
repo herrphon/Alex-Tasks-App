@@ -12,6 +12,7 @@ import { Choice, Field, Notice, Section, StatusBadge } from './components/worksp
 import { cn } from './lib/utils'
 import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { JiraSyncStatus } from './components/jira-panel'
+import { TaskStatusIcon } from './components/task-status-icon'
 
 const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
@@ -19,17 +20,11 @@ const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has
 
 type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics' | 'Imports'
 const navigation = [
-  { name: 'Today', icon: Sun }, { name: 'Tasks', icon: LayoutList }, { name: 'Inbox', icon: Inbox },
+  { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
   { name: 'Notes', icon: MessageSquare }, { name: 'People', icon: Users }, { name: 'Teams', icon: Folder },
   { name: 'Topics', icon: BookOpen }, { name: 'Imports', icon: ArrowDownToLine },
 ] as const
 const kindFor = { People: 'person', Teams: 'team', Topics: 'topic' } as const
-const descriptions: Record<View, string> = {
-  Today: 'A clear view of what deserves your attention.', Tasks: 'Your work, your follow-ups, your next steps.',
-  Inbox: 'Capture first. Make sense of it when you have a moment.', Notes: 'Conversations, decisions, and things worth remembering.',
-  People: 'Team, topics, and the things worth remembering.', Teams: 'Keep your teams and their work in perspective.',
-  Topics: 'The bigger picture, connected to the next small step.', Imports: 'Decide what belongs in your working context.',
-}
 
 function Login({ connect }: { connect: (connection: Connection) => Promise<void> }) {
   const [repository, setRepository] = useState('')
@@ -70,23 +65,29 @@ function dateLabel(value: string, today: string) {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(`${value}T12:00:00`))
 }
 
-function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira }: {
+function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, statusFirst = false }: {
   record: RecordFile; all: RecordFile[]; today: string; open: (r: RecordFile) => void;
   update: (r: RecordFile, patch: Partial<RecordFile['meta']>) => void; busy: boolean
-  jiraConfig?: JiraConfig; jira?: JiraSnapshot
+  jiraConfig?: JiraConfig; jira?: JiraSnapshot; statusFirst?: boolean
 }) {
   const meta = record.meta
   const team = all.find(r => r.meta.id === meta.teams[0])
   const task = isTask(record)
+  const leadingStatus = statusFirst && task
+  const jiraUpdate = hasJiraUpdate(record, jiraConfig, jira)
+  const noteWithJira = meta.kind === 'note' && jiraLinkKeys(record).length > 0
   return <article className={`task-row ${meta.status === 'Done' ? 'completed' : ''}`}>
-    <span className="row-kind" aria-hidden="true">{task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
-    <Button variant="ghost" className="task-content h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal p-0 text-left hover:bg-transparent max-[760px]:basis-[calc(100%-85px)]" onClick={() => open(record)}><span className="task-title">{meta.title}</span><span className="task-subtitle">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span></Button>
-    <div className="row-labels">{meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
+    <span className={cn('row-kind', leadingStatus && 'shrink-0 text-[var(--status-color)]')} data-task-status={leadingStatus ? meta.status : undefined} aria-hidden="true">{leadingStatus ? <TaskStatusIcon status={meta.status} className="size-5"/> : task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
+    <Button variant="ghost" className="task-content h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal p-0 text-left hover:bg-transparent max-[760px]:basis-[calc(100%-85px)]" onClick={() => open(record)}><span className="task-title">{meta.title}</span><span className="flex max-w-full items-baseline gap-1.5">
+      {leadingStatus && <span data-task-status={meta.status} className="shrink-0 text-[11px] font-medium text-[var(--status-color)]">{meta.status}<span aria-hidden="true" className="ml-1.5 text-muted-foreground">·</span></span>}
+      <span className="task-subtitle min-w-0">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span>
+    </span></Button>
+    {(meta.follow_up || meta.due || !leadingStatus || jiraUpdate || noteWithJira) && <div className="row-labels">{meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
       {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
-      <StatusBadge status={meta.status}/>
-      {hasJiraUpdate(record, jiraConfig, jira) && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
-      {meta.kind === 'note' && jiraLinkKeys(record).length > 0 && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
-    </div>
+      {!leadingStatus && <StatusBadge status={meta.status}/>}
+      {jiraUpdate && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
+      {noteWithJira && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
+    </div>}
     {task && meta.status !== 'Done' && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
   </article>
 }
@@ -201,7 +202,7 @@ export default function App() {
       && (role === 'All roles' || meta.roles.includes(role as typeof roles[number]))
       && (team === 'All teams' || meta.teams.includes(team))
   }
-  const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
+  const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
   const navigate = (next: View) => { setEditor(null); setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams') }
   const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
@@ -222,12 +223,12 @@ export default function App() {
         close={() => setEditor(current => current === editor ? null : current)}
         open={next => setEditor(current => current === editor ? { record: next, isNew: !next.sha, key: `${next.meta.id}:${next.path}` } : current)}
         isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
-      <main className="main-content"><div className="page-heading"><div><span className="eyebrow">{view === 'Today' ? date : 'Your workspace'}</span><h1>{view}</h1><p>{descriptions[view]}</p></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
+      <main className="main-content"><div className="page-heading"><div><span className="eyebrow">{view === 'Today' ? date : 'Your workspace'}</span><h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
         {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {notice && <div className="mb-4 flex items-center gap-2 text-sm text-primary" role="status"><Check size={16}/>{notice}<Button variant="ghost" size="icon-sm" aria-label="Dismiss notification" onClick={() => setNotice('')}><X/></Button></div>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
-        {view !== 'Today' && <JiraSyncStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/>}
+        {view !== 'Today' && snapshot?.jiraConfig && <div className="mb-5 flex justify-end"><JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/></div>}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
           {view === 'Today' ? <>
