@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, agentBrief, connected, convertRecord, isTask, newRecord, parseRecord, pathFor, serializeRecord, todaySections } from './model'
+import { addDays, agentBrief, closedTasks, connected, convertRecord, isTask, newRecord, parseRecord, pathFor, serializeRecord, todaySections } from './model'
 
 describe('Git-backed record contract', () => {
   it('round-trips Unicode Markdown and preserves agent-added metadata', () => {
@@ -78,6 +78,22 @@ describe('task and note conversion', () => {
 })
 
 describe('daily attention', () => {
+  it('keeps closed personal tasks discoverable, newest update first, until reopened', () => {
+    const older = newRecord('task', 'Previously completed')
+    older.meta.status = 'Done'; older.meta.updated_at = '2026-12-01T10:00:00.000Z'
+    const recent = newRecord('candidate', 'Completed imported task')
+    recent.meta.status = 'Done'; recent.meta.disposition = 'Active'; recent.meta.updated_at = '2026-12-09T10:00:00.000Z'
+    const pending = newRecord('candidate', 'Unreviewed import'); pending.meta.status = 'Done'
+    const note = newRecord('note', 'Completed note'); note.meta.status = 'Done'
+    const externalClosed = newRecord('candidate', 'Externally closed, still waiting')
+    externalClosed.meta.disposition = 'Active'; externalClosed.meta.status = 'Waiting'
+    externalClosed.meta.source = { number: 1, url: 'https://github.com/example/repo/issues/1', state: 'closed', parent: null, labels: [] }
+    const records = [older, pending, note, recent, externalClosed]
+    expect(closedTasks(records)).toEqual([recent, older])
+    expect(records[0]).toBe(older)
+    recent.meta.status = 'Open'
+    expect(closedTasks(records)).toEqual([older])
+  })
   it('retains overdue follow-ups, separates deadlines and excludes Done', () => {
     const waiting = newRecord('task', 'Ask again')
     waiting.meta.status = 'Waiting'; waiting.meta.follow_up = '2026-12-01'

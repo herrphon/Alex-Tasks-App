@@ -26,7 +26,10 @@ export function demoStore(): Store {
   const idea = newRecord('task', 'Look into the onboarding feedback')
   const candidate = newRecord('candidate', 'Revisit the shared tooling roadmap', 'Existing issue context remains available.')
   candidate.meta.source = { url: 'https://github.com/example/workspace/issues/1', number: 1, state: 'open', parent: null, labels: ['epic'] }
-  let records = [team, person, topic, review, followUp, conversation, check, note, idea, candidate].map(r => ({ ...r, sha: crypto.randomUUID() }))
+  const completed = newRecord('task', 'Document the local setup', 'The setup guide is ready for the next onboarding session.')
+  completed.meta.status = 'Done'
+  completed.meta.teams = [team.meta.id]
+  let records = [team, person, topic, review, followUp, conversation, check, note, idea, candidate, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
   const now = new Date().toISOString()
   const jiraConfig = jiraConfigSchema.parse({ schema: 1, base_url: 'https://jira.example.test' })
   const jira: JiraSnapshot = {
