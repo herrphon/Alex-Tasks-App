@@ -24,8 +24,8 @@ const navigation = [
   { name: 'Topics', icon: BookOpen }, { name: 'Imports', icon: ArrowDownToLine },
 ] as const
 const kindFor = { People: 'person', Teams: 'team', Topics: 'topic' } as const
-const descriptions: Record<View, string> = {
-  Today: 'A clear view of what deserves your attention.', Tasks: 'Your work, your follow-ups, your next steps.',
+const descriptions: Partial<Record<View, string>> = {
+  Today: 'A clear view of what deserves your attention.',
   Inbox: 'Capture first. Make sense of it when you have a moment.', Notes: 'Conversations, decisions, and things worth remembering.',
   People: 'Team, topics, and the things worth remembering.', Teams: 'Keep your teams and their work in perspective.',
   Topics: 'The bigger picture, connected to the next small step.', Imports: 'Decide what belongs in your working context.',
@@ -222,12 +222,12 @@ export default function App() {
         close={() => setEditor(current => current === editor ? null : current)}
         open={next => setEditor(current => current === editor ? { record: next, isNew: !next.sha, key: `${next.meta.id}:${next.path}` } : current)}
         isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
-      <main className="main-content"><div className="page-heading"><div><span className="eyebrow">{view === 'Today' ? date : 'Your workspace'}</span><h1>{view}</h1><p>{descriptions[view]}</p></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
+      <main className="main-content"><div className="page-heading"><div><span className="eyebrow">{view === 'Today' ? date : 'Your workspace'}</span><h1>{view}</h1>{descriptions[view] && <p>{descriptions[view]}</p>}</div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
         {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {notice && <div className="mb-4 flex items-center gap-2 text-sm text-primary" role="status"><Check size={16}/>{notice}<Button variant="ghost" size="icon-sm" aria-label="Dismiss notification" onClick={() => setNotice('')}><X/></Button></div>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
-        {view !== 'Today' && <JiraSyncStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/>}
+        {view !== 'Today' && snapshot?.jiraConfig && <div className="mb-5 flex justify-end"><JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/></div>}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
           {view === 'Today' ? <>
