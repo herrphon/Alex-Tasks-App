@@ -204,7 +204,7 @@ export default function App() {
   const navigate = (next: View) => { setEditor(null); setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams') }
   const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
     {rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
-    {items.length > 0 && <Button variant="ghost" className="m-2 text-primary" onClick={() => { navigate('Tasks'); setStatus('Done') }}>View all closed tasks <ArrowRight/></Button>}
+    {items.length > 0 && <Button variant="ghost" className="m-2 text-black hover:text-black" onClick={() => { navigate('Tasks'); setStatus('Done') }}>View all closed tasks <ArrowRight/></Button>}
   </Section>
   const pendingImports = records.filter(r => r.meta.kind === 'candidate' && r.meta.disposition === 'Pending').length
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
