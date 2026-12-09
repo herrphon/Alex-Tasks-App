@@ -112,6 +112,8 @@
   .task-status-picker { border-bottom: 1px solid var(--border); padding-bottom: 23px; }
   .document-properties .task-status-heading { margin-bottom: 20px; font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 600; color: var(--muted-foreground); }
   .task-status-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; padding-top: 4px; }
+  .responsibility-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  [data-responsibility] { --status-color: var(--primary); --status-edge: var(--ring); }
   .task-status-track::before { content: ''; position: absolute; top: 4px; left: 0; right: 0; height: 34px; border-radius: 22px; background: #dce2eb; pointer-events: none; }
   .task-status-option { min-height: 75px; }
   .task-status-icon { display: flex; align-items: center; justify-content: center; height: 34px; width: 34px; border-radius: 50%; flex-shrink: 0; color: #627089; }

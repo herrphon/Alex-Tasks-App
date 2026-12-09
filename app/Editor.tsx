@@ -15,6 +15,7 @@ import { Choice, Field, Notice, StatusBadge } from './components/workspace-ui'
 import { JiraPanel } from './components/jira-panel'
 import { jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { MobileRecordStatus, RecordStatusPicker } from './components/record-status-picker'
+import { ResponsibilityPicker } from './components/responsibility-picker'
 
 export function MarkdownBody({ body }: { body: string }) {
   return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
@@ -206,21 +207,20 @@ export default function Editor({ initial, records, repository, branch, save, con
           {!isNew && <p className="file-path"><a href={`https://github.com/${repository}/blob/${encodeURIComponent(branch)}/${record.path}`} target="_blank" rel="noreferrer">{record.path} <ExternalLink size={12}/></a></p>}
           </article>
           <aside className="document-properties" aria-label="Record properties">
-           {hasStatus && <RecordStatusPicker label={statusLabel} id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
-          <div><span className="eyebrow">At a glance</span><h2>{meta.kind === 'task' ? 'Task' : meta.kind === 'candidate' ? 'Import' : meta.kind === 'note' ? 'Note' : 'Context'} properties</h2></div>
+          {hasStatus && <RecordStatusPicker label={statusLabel} id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
           {meta.kind === 'candidate' && <>
             <Field label="Import decision"><Choice label="Import decision" value={meta.disposition} onValueChange={value => update({ disposition: value as Meta['disposition'], ...(value === 'Active' && meta.disposition !== 'Active' ? { status: 'Open' } : {}) })} options={[
               { value: 'Pending', label: 'Pending — decide later' }, { value: 'Active', label: 'Active — track as a task' }, { value: 'Reference', label: 'Reference — keep for context' }, { value: 'Ignored', label: 'Ignored — leave out of active work' },
             ]}/></Field>
             {meta.source && <p className="source-line">Source #{meta.source.number} · {meta.source.state}{meta.source.parent ? ` · Parent #${meta.source.parent}` : ''} · <a href={meta.source.url} target="_blank" rel="noreferrer">Open GitHub issue <ExternalLink size={12}/></a></p>}
           </>}
-           {(isTask(record) || meta.kind === 'candidate') && <div className="document-property-fields">
-            {meta.kind !== 'note' && <Field label="Responsibility"><Choice label="Responsibility" value={meta.responsibility} onValueChange={value => update({ responsibility: value as Meta['responsibility'] })} options={['Do', 'Follow up', 'Observe']}/></Field>}
-            {meta.kind !== 'note' && <>
+          {(isTask(record) || meta.kind === 'candidate') && <>
+            <ResponsibilityPicker value={meta.responsibility} onChange={responsibility => update({ responsibility })} disabled={busy}/>
+            <div className="document-property-fields">
               <div><Field label="Follow-up"><Input type="date" value={meta.follow_up ?? ''} onChange={e => update({ follow_up: e.target.value || null })}/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">When to revisit</p></div>
               <div><Field label="Due date"><Input type="date" value={meta.due ?? ''} onChange={e => update({ due: e.target.value || null })}/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">An actual deadline</p></div>
-            </>}
-          </div>}
+            </div>
+          </>}
           <h2 className="border-t pt-6">Connected context</h2>
           <fieldset><legend>Roles</legend><div className="flex flex-wrap gap-2">{roles.map(role => <Toggle key={role} type="button" variant="outline" size="sm" pressed={meta.roles.includes(role)} onPressedChange={() => toggle('roles', role)}>{role}</Toggle>)}</div></fieldset>
           {(['person', 'team', 'topic'] as const).map(kind => {
