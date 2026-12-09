@@ -16,6 +16,7 @@ On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an o
 
 - `Today`: Focus, Follow-ups, Due Soon, Inbox.
 - `Tasks`, `Notes`, `People`, `Teams`, `Topics`, and deliberate import review.
+- `People`: searchable team directory with person context, topics, conversation notes, and linked open tasks. Add a note directly to a person or edit their context through the document editor.
 - Task statuses: Inbox, Open, In Progress, Waiting, Done.
 - Separate follow-up dates and deadlines, roles and context links.
 - Markdown notes and wiki, safe preview, direct GitHub editing, stale-write detection.

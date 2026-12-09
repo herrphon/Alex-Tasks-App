@@ -11,6 +11,20 @@ export function demoStore(): Store {
   person.meta.id = 'person-sam'; person.path = 'data/wiki/people/person-sam.md'
   const topic = newRecord('topic', 'Developer experience', 'A connected view of our developer workflow.')
   topic.meta.id = 'topic-dx'; topic.path = 'data/wiki/topics/topic-dx.md'
+  person.meta.teams = [team.meta.id]; person.meta.topics = [topic.meta.id]
+  person.meta.roles = ['People Management']
+  const product = newRecord('team', 'Product Team', 'Product discovery and delivery.')
+  const robin = newRecord('person', 'Robin Demo', 'A sounding board for operational questions and service ownership.')
+  team.meta.people = [robin.meta.id]
+  const casey = newRecord('person', 'Casey Sample', 'Collects customer questions and turns them into discovery topics.')
+  casey.meta.teams = [product.meta.id]
+  const morgan = newRecord('person', 'Morgan Example', 'Recently joined. Team and topics still need to be added.')
+  const conversations = ['A smaller first-day setup', 'Developer workflow catch-up', 'A useful way to share feedback'].map((title, index) => {
+    const record = newRecord('note', title, 'Keep the original conversation alongside any follow-up decisions. Bring open questions to the next discussion.')
+    record.meta.people = [person.meta.id]; record.meta.topics = [topic.meta.id]
+    record.meta.status = 'Open'; record.meta.created_at = `${addDays(today, -index - 1)}T12:00:00.000Z`
+    return record
+  })
   const review = newRecord('task', 'Review the architecture proposal', '## Outcome\nA short recommendation and the questions still worth asking.')
   review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['Architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
   const followUp = newRecord('task', 'Follow up on the environment request', 'Waiting for an answer from the service desk.')
@@ -29,7 +43,7 @@ export function demoStore(): Store {
   const completed = newRecord('task', 'Document the local setup', 'The setup guide is ready for the next onboarding session.')
   completed.meta.status = 'Done'
   completed.meta.teams = [team.meta.id]
-  let records = [team, person, topic, review, followUp, conversation, check, note, idea, candidate, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
+  let records = [team, person, topic, product, robin, casey, morgan, ...conversations, review, followUp, conversation, check, note, idea, candidate, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
   const now = new Date().toISOString()
   const jiraConfig = jiraConfigSchema.parse({ schema: 1, base_url: 'https://jira.example.test' })
   const jira: JiraSnapshot = {

@@ -14,6 +14,7 @@ import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from 
 import { JiraSyncStatus } from './components/jira-panel'
 
 const Editor = lazy(() => import('./Editor'))
+const PeopleDirectory = lazy(() => import('./components/people-directory'))
 const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
 
 type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics' | 'Imports'
@@ -26,7 +27,7 @@ const kindFor = { People: 'person', Teams: 'team', Topics: 'topic' } as const
 const descriptions: Record<View, string> = {
   Today: 'A clear view of what deserves your attention.', Tasks: 'Your work, your follow-ups, your next steps.',
   Inbox: 'Capture first. Make sense of it when you have a moment.', Notes: 'Conversations, decisions, and things worth remembering.',
-  People: 'The context you want to bring to your next conversation.', Teams: 'Keep your teams and their work in perspective.',
+  People: 'Team, topics, and the things worth remembering.', Teams: 'Keep your teams and their work in perspective.',
   Topics: 'The bigger picture, connected to the next small step.', Imports: 'Decide what belongs in your working context.',
 }
 
@@ -103,6 +104,7 @@ export default function App() {
   const [status, setStatus] = useState('Active')
   const [role, setRole] = useState('All roles')
   const [team, setTeam] = useState('All teams')
+  const [selectedPerson, setSelectedPerson] = useState('')
   const [importFilter, setImportFilter] = useState('Pending')
   const [editor, setEditor] = useState<{ record: RecordFile; isNew: boolean; key: string; pending?: boolean } | null>(null)
   const [today, setToday] = useState(localDate())
@@ -161,7 +163,7 @@ export default function App() {
   const disconnect = () => {
     activeStore.current = null
     revision.current++
-    forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setEditor(null); setError(''); setQuery('')
+    forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setEditor(null); setError(''); setQuery(''); setSelectedPerson('')
   }
   const open = (record: RecordFile) => setEditor({ record, isNew: !record.sha, key: `${record.meta.id}:${record.path}` })
   const capture = (kind: Kind = 'task') => open(newRecord(kind))
@@ -245,7 +247,7 @@ export default function App() {
               <Card className="quiet-card gap-3 bg-accent/50 p-5 shadow-none max-[760px]:hidden"><span className="eyebrow mb-0">A useful rhythm</span><h3 className="font-semibold">Clear a little space.</h3><p className="text-xs leading-relaxed text-muted-foreground">Review your Inbox. Pick a few things to focus on. Give waiting items a follow-up date.</p><span className="text-xs text-muted-foreground">Five minutes is a good start.</span></Card>
               {pendingImports > 0 && <Button variant="ghost" className="h-auto justify-start whitespace-normal p-3 text-left" onClick={() => navigate('Imports')}><ArrowDownToLine/><span className="flex-1"><strong className="block text-xs font-medium">{pendingImports} import candidates</strong><small className="text-[11px] text-muted-foreground">Bring forward only what still matters.</small></span><ArrowRight/></Button>}
             </div></div>
-          </> : <>
+          </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={setSelectedPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : <>
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
               {view === 'Tasks' && <Choice label="Filter by status" className="filter-choice" value={status} onValueChange={setStatus} options={['Active', 'All statuses', ...statuses]}/>}
               {view === 'Imports' && <Choice label="Filter imports" className="filter-choice" value={importFilter} onValueChange={setImportFilter} options={['Pending', 'Active', 'Reference', 'Ignored', 'All decisions']}/>}
