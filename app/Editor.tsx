@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRightLeft, Check, Copy, ExternalLink, FileText, Save, Star } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, statuses, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
+import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
 import { ConflictError } from './github'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Choice, Field, Notice, StatusBadge } from './components/workspace-ui'
 import { JiraPanel } from './components/jira-panel'
 import { jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
-import { MobileTaskStatus, TaskStatusPicker } from './components/task-status-picker'
+import { MobileRecordStatus, RecordStatusPicker } from './components/record-status-picker'
 
 export function MarkdownBody({ body }: { body: string }) {
   return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
@@ -75,6 +75,8 @@ export default function Editor({ initial, records, repository, branch, save, con
   const draftStored = useRef(dirty)
   const saved = useRef(false)
   const meta = record.meta
+  const hasStatus = ['task', 'note', 'candidate'].includes(meta.kind)
+  const statusLabel = meta.kind === 'note' ? 'Note status' : meta.kind === 'candidate' ? 'Personal import status' : 'Personal task status'
   const noteJiraKeys = meta.kind === 'note' ? jiraLinkKeys(record) : []
 
   useEffect(() => {
@@ -168,7 +170,7 @@ export default function Editor({ initial, records, repository, branch, save, con
           <h1 id={headingId} ref={heading} tabIndex={-1} className="document-heading">{isNew ? 'Quick capture' : 'Your working notes'}<span className="sr-only"> — {initial.meta.title || `New ${meta.kind}`}</span></h1>
           {isTask(record) && <Toggle type="button" aria-label="Keep in Focus" title="Keep in Focus" disabled={busy} pressed={meta.focus} onPressedChange={focus => update({ focus })} className="text-primary"><Star fill={meta.focus ? 'currentColor' : 'none'}/></Toggle>}
         </header>
-        {isTask(record) && <MobileTaskStatus status={meta.status} disabled={busy} targetId={statusPickerId} onChangeRequested={showStatusPicker}/>}
+        {hasStatus && <MobileRecordStatus label={statusLabel} status={meta.status} disabled={busy} targetId={statusPickerId} onChangeRequested={showStatusPicker}/>}
         <div ref={documentScroller} inert={busy} className="document-layout">
           <article className="document-paper">
           <span className="eyebrow">{meta.kind === 'candidate' ? 'Import candidate' : meta.kind} / Working document</span>
@@ -204,7 +206,7 @@ export default function Editor({ initial, records, repository, branch, save, con
           {!isNew && <p className="file-path"><a href={`https://github.com/${repository}/blob/${encodeURIComponent(branch)}/${record.path}`} target="_blank" rel="noreferrer">{record.path} <ExternalLink size={12}/></a></p>}
           </article>
           <aside className="document-properties" aria-label="Record properties">
-          {isTask(record) && <TaskStatusPicker id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
+           {hasStatus && <RecordStatusPicker label={statusLabel} id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
           <div><span className="eyebrow">At a glance</span><h2>{meta.kind === 'task' ? 'Task' : meta.kind === 'candidate' ? 'Import' : meta.kind === 'note' ? 'Note' : 'Context'} properties</h2></div>
           {meta.kind === 'candidate' && <>
             <Field label="Import decision"><Choice label="Import decision" value={meta.disposition} onValueChange={value => update({ disposition: value as Meta['disposition'], ...(value === 'Active' && meta.disposition !== 'Active' ? { status: 'Open' } : {}) })} options={[
@@ -212,8 +214,7 @@ export default function Editor({ initial, records, repository, branch, save, con
             ]}/></Field>
             {meta.source && <p className="source-line">Source #{meta.source.number} · {meta.source.state}{meta.source.parent ? ` · Parent #${meta.source.parent}` : ''} · <a href={meta.source.url} target="_blank" rel="noreferrer">Open GitHub issue <ExternalLink size={12}/></a></p>}
           </>}
-          {(isTask(record) || meta.kind === 'candidate' || meta.kind === 'note') && <div className="document-property-fields">
-            {!isTask(record) && <Field label="Status"><Choice label="Status" value={meta.status} onValueChange={value => update({ status: value as Meta['status'] })} options={statuses}/></Field>}
+           {(isTask(record) || meta.kind === 'candidate') && <div className="document-property-fields">
             {meta.kind !== 'note' && <Field label="Responsibility"><Choice label="Responsibility" value={meta.responsibility} onValueChange={value => update({ responsibility: value as Meta['responsibility'] })} options={['Do', 'Follow up', 'Observe']}/></Field>}
             {meta.kind !== 'note' && <>
               <div><Field label="Follow-up"><Input type="date" value={meta.follow_up ?? ''} onChange={e => update({ follow_up: e.target.value || null })}/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">When to revisit</p></div>
