@@ -79,7 +79,7 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira }: {
   const task = isTask(record)
   return <article className={`task-row ${meta.status === 'Done' ? 'completed' : ''}`}>
     <span className="row-kind" aria-hidden="true">{task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
-    <Button variant="ghost" className="task-content h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal p-0 text-left hover:bg-transparent" onClick={() => open(record)}><span className="task-title">{meta.title}</span><span className="task-subtitle">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span></Button>
+    <Button variant="ghost" className="task-content h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal p-0 text-left hover:bg-transparent max-[760px]:basis-[calc(100%-85px)]" onClick={() => open(record)}><span className="task-title">{meta.title}</span><span className="task-subtitle">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span></Button>
     <div className="row-labels">{meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
       {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
       <StatusBadge status={meta.status}/>
