@@ -1,5 +1,6 @@
 import { convertRecord, parseRecord, serializeRecord, type ConvertibleKind, type RecordFile, type Snapshot } from './model'
 import { jiraConfigPath, jiraSnapshotPath, jiraConfigSchema, jiraSnapshotSchema } from './jira'
+import { clearAllBlobCaches, createIndexedDbBlobCache, type BlobCache } from './blob-cache'
 
 export type Connection = { repository: string; branch: string; token: string; remember: boolean }
 export interface Store {
@@ -18,23 +19,37 @@ export function decodeUtf8(value: string) {
   return new TextDecoder().decode(Uint8Array.from(atob(value.replace(/\s/g, '')), char => char.charCodeAt(0)))
 }
 
+const gitShaPattern = /^[0-9a-f]{40}$/i
+const graphqlBatchSize = 100
+const restBlobBatchSize = 6
+
 export class GitHubStore implements Store {
   private base: string
+  private owner: string
+  private repoName: string
   private cache = new Map<string, RecordFile>()
   private jsonCache = new Map<string, { sha: string; value: unknown }>()
   private verifiedPrivate = false
-  constructor(private connection: Connection, private request: typeof fetch = (input, init) => fetch(input, init)) {
+  constructor(
+    private connection: Connection,
+    private request: typeof fetch = (input, init) => fetch(input, init),
+    private persistentCache: BlobCache | null = connection.remember ? createIndexedDbBlobCache(connection.repository) : null,
+  ) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(connection.repository)) throw new Error('Use owner/repository')
     if (!connection.branch.trim()) throw new Error('A branch is required')
+    const [owner, repoName] = connection.repository.split('/')
+    this.owner = owner
+    this.repoName = repoName
     this.base = `https://api.github.com/repos/${connection.repository}`
   }
 
   private async api<T>(path: string, init?: RequestInit): Promise<T> {
+    const isImmutableBlob = (!init?.method || init.method === 'GET') && /^\/git\/blobs\/[^/]+$/.test(path)
     let response: Response
     try {
       response = await this.request(`${this.base}${path}`, {
         ...init,
-        cache: 'no-store',
+        cache: isImmutableBlob ? 'default' : 'no-store',
         headers: {
           Accept: 'application/vnd.github+json',
           Authorization: `Bearer ${this.connection.token}`,
@@ -64,52 +79,165 @@ export class GitHubStore implements Store {
     return response.json() as Promise<T>
   }
 
+  private async fetchBlobsViaGraphQL(shas: string[]): Promise<Map<string, string>> {
+    const resolved = new Map<string, string>()
+    const eligible = shas.filter(sha => gitShaPattern.test(sha))
+    for (let index = 0; index < eligible.length; index += graphqlBatchSize) {
+      const chunk = eligible.slice(index, index + graphqlBatchSize)
+      const aliases = chunk.map((sha, offset) => `b${offset}: object(oid: "${sha}") { ... on Blob { oid text } }`).join('\n')
+      const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${aliases} } }`
+      let response: Response
+      try {
+        response = await this.request('https://api.github.com/graphql', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${this.connection.token}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ query, variables: { owner: this.owner, name: this.repoName } }),
+        })
+      } catch {
+        return resolved
+      }
+      if (response.status === 401) throw new Error('Your token has expired or is invalid. Disconnect and reconnect with a new token.')
+      if (!response.ok) return resolved
+      const payload = await response.json().catch(() => null) as { data?: { repository?: Record<string, { oid?: string; text?: string | null } | null> } } | null
+      const repository = payload?.data?.repository
+      if (!repository) return resolved
+      chunk.forEach((sha, offset) => {
+        const blob = repository[`b${offset}`]
+        if (blob && blob.oid === sha && typeof blob.text === 'string') resolved.set(sha, blob.text)
+      })
+    }
+    return resolved
+  }
+
+  private async fetchBlobs(shas: string[]): Promise<{ texts: Map<string, string>; errors: Map<string, string> }> {
+    const unique = Array.from(new Set(shas))
+    const texts = new Map<string, string>()
+    const errors = new Map<string, string>()
+    if (!unique.length) return { texts, errors }
+
+    if (this.persistentCache) {
+      const cached = await this.persistentCache.getMany(unique)
+      for (const [sha, text] of cached) texts.set(sha, text)
+    }
+
+    const uncached = unique.filter(sha => !texts.has(sha))
+    const fetched = new Map<string, string>()
+
+    if (uncached.length >= 2) {
+      const batched = await this.fetchBlobsViaGraphQL(uncached)
+      for (const [sha, text] of batched) {
+        texts.set(sha, text)
+        fetched.set(sha, text)
+      }
+    }
+
+    const remaining = uncached.filter(sha => !texts.has(sha))
+    // Small batches avoid a burst of API requests when falling back to REST.
+    for (let index = 0; index < remaining.length; index += restBlobBatchSize) {
+      const batch = await Promise.all(remaining.slice(index, index + restBlobBatchSize).map(async sha => {
+        const blob = await this.api<{ content: string; encoding: string }>(`/git/blobs/${sha}`)
+        try {
+          if (blob.encoding !== 'base64') throw new Error('Unsupported file encoding')
+          return { sha, text: decodeUtf8(blob.content) }
+        } catch (error) {
+          return { sha, error: error instanceof Error ? error.message : 'Invalid record' }
+        }
+      }))
+      for (const item of batch) {
+        if (item.text !== undefined) {
+          texts.set(item.sha, item.text)
+          fetched.set(item.sha, item.text)
+        } else {
+          errors.set(item.sha, item.error ?? 'Invalid record')
+        }
+      }
+    }
+
+    if (this.persistentCache && fetched.size > 0) {
+      await this.persistentCache.setMany(fetched)
+    }
+    return { texts, errors }
+  }
+
   async load(): Promise<Snapshot> {
-    if (!this.verifiedPrivate) {
-      const repository = await this.api<{ private: boolean }>('')
+    const [repository, tree] = await Promise.all([
+      this.verifiedPrivate ? Promise.resolve(null) : this.api<{ private: boolean }>(''),
+      this.api<{ sha: string; truncated: boolean; tree: { path: string; sha: string; type: string }[] }>(
+        `/git/trees/${encodeURIComponent(this.connection.branch)}?recursive=1`),
+    ])
+    if (repository) {
       if (repository.private !== true) throw new Error('Choose a private data repository. The public application repository is not a place to store personal records.')
       this.verifiedPrivate = true
     }
-    const tree = await this.api<{ sha: string; truncated: boolean; tree: { path: string; sha: string; type: string }[] }>(
-      `/git/trees/${encodeURIComponent(this.connection.branch)}?recursive=1`)
     if (tree.truncated) throw new Error('The repository tree is too large to load completely. No partial view was loaded.')
     const entries = tree.tree.filter(item => item.type === 'blob' && /^data\/(tasks|notes|imports|wiki\/(people|teams|topics))\/[^/]+\.md$/.test(item.path))
+    const jiraConfigEntry = tree.tree.find(item => item.type === 'blob' && item.path === jiraConfigPath)
+    const jiraSnapshotEntry = tree.tree.find(item => item.type === 'blob' && item.path === jiraSnapshotPath)
+
+    const missingShas: string[] = []
+    for (const entry of entries) {
+      if (this.cache.get(entry.path)?.sha !== entry.sha) missingShas.push(entry.sha)
+    }
+    if (jiraConfigEntry && this.jsonCache.get(jiraConfigPath)?.sha !== jiraConfigEntry.sha) missingShas.push(jiraConfigEntry.sha)
+    if (jiraSnapshotEntry && this.jsonCache.get(jiraSnapshotPath)?.sha !== jiraSnapshotEntry.sha) missingShas.push(jiraSnapshotEntry.sha)
+
+    const { texts, errors } = await this.fetchBlobs(missingShas)
+
     const records: RecordFile[] = []
     const warnings: string[] = []
     const ids = new Set<string>()
-    // Small batches avoid a burst of API requests. Immutable blob SHAs form one consistent snapshot.
-    for (let index = 0; index < entries.length; index += 6) {
-      const batch = await Promise.all(entries.slice(index, index + 6).map(async entry => {
-        const cached = this.cache.get(entry.path)
-        if (cached?.sha === entry.sha) return { entry, record: cached }
-        const blob = await this.api<{ content: string; encoding: string }>(`/git/blobs/${entry.sha}`)
+    for (const entry of entries) {
+      const cached = this.cache.get(entry.path)
+      let record: RecordFile | undefined
+      let error: string | undefined
+      if (cached?.sha === entry.sha) {
+        record = cached
+      } else if (errors.has(entry.sha)) {
+        error = errors.get(entry.sha)
+      } else {
+        const text = texts.get(entry.sha)
         try {
-          if (blob.encoding !== 'base64') throw new Error('Unsupported file encoding')
-          return { entry, record: parseRecord(decodeUtf8(blob.content), entry.path, entry.sha) }
-        } catch (error) { return { entry, error: error instanceof Error ? error.message : 'Invalid record' } }
-      }))
-      for (const result of batch) {
-        if (!result.record) { warnings.push(`${result.entry.path}: ${result.error}`); continue }
-        if (ids.has(result.record.meta.id)) { warnings.push(`Duplicate ID: ${result.record.meta.id}`); continue }
-        ids.add(result.record.meta.id)
-        records.push(result.record)
+          if (text === undefined) throw new Error('Invalid record')
+          record = parseRecord(text, entry.path, entry.sha)
+        } catch (err) {
+          error = err instanceof Error ? err.message : 'Invalid record'
+        }
       }
+      if (!record) { warnings.push(`${entry.path}: ${error}`); continue }
+      if (ids.has(record.meta.id)) { warnings.push(`Duplicate ID: ${record.meta.id}`); continue }
+      ids.add(record.meta.id)
+      records.push(record)
     }
     this.cache = new Map(records.map(record => [record.path, record]))
-    const readJson = async <T>(path: string, schema: { parse: (value: unknown) => T }): Promise<T | undefined> => {
-      const entry = tree.tree.find(item => item.type === 'blob' && item.path === path)
+
+    const parseJsonEntry = <T>(path: string, entry: { sha: string } | undefined, schema: { parse: (value: unknown) => T }): T | undefined => {
       if (!entry) return undefined
       try {
         const cached = this.jsonCache.get(path)
         if (cached?.sha === entry.sha) return schema.parse(cached.value)
-        const blob = await this.api<{ content: string; encoding: string }>(`/git/blobs/${entry.sha}`)
-        if (blob.encoding !== 'base64') throw new Error('Unsupported file encoding')
-        const value = schema.parse(JSON.parse(decodeUtf8(blob.content)))
+        const text = texts.get(entry.sha)
+        if (text === undefined) throw new Error('Missing Jira blob')
+        const value = schema.parse(JSON.parse(text))
         this.jsonCache.set(path, { sha: entry.sha, value })
         return value
       } catch { warnings.push(`${path}: Jira integration data could not be loaded. Check its format and refresh.`); return undefined }
     }
-    const [jiraConfig, jira] = await Promise.all([readJson(jiraConfigPath, jiraConfigSchema), readJson(jiraSnapshotPath, jiraSnapshotSchema)])
+    const jiraConfig = parseJsonEntry(jiraConfigPath, jiraConfigEntry, jiraConfigSchema)
+    const jira = parseJsonEntry(jiraSnapshotPath, jiraSnapshotEntry, jiraSnapshotSchema)
+
+    if (this.persistentCache) {
+      const activeShas = new Set<string>(entries.map(entry => entry.sha))
+      if (jiraConfigEntry) activeShas.add(jiraConfigEntry.sha)
+      if (jiraSnapshotEntry) activeShas.add(jiraSnapshotEntry.sha)
+      void this.persistentCache.prune(activeShas)
+    }
+
     return { records, warnings, commit: tree.sha, loadedAt: new Date().toISOString(), jiraConfig, jira }
   }
 
@@ -129,6 +257,7 @@ export class GitHubStore implements Store {
     })
     const saved = { ...next, sha: result.content.sha }
     this.cache.set(record.path, saved)
+    if (this.persistentCache && saved.sha) void this.persistentCache.setMany([[saved.sha, serialized]])
     return saved
   }
 
@@ -147,8 +276,9 @@ export class GitHubStore implements Store {
     if (tree.tree.some(entry => entry.path === next.path)) throw new Error('A file already exists at the conversion destination. Refresh and resolve that record first; nothing was overwritten.')
 
     // Stage a deletion and creation in ONE tree/commit. No half-converted record is ever visible.
+    const serialized = serializeRecord(next)
     const blob = await this.api<{ sha: string }>('/git/blobs', {
-      method: 'POST', body: JSON.stringify({ content: serializeRecord(next), encoding: 'utf-8' }),
+      method: 'POST', body: JSON.stringify({ content: serialized, encoding: 'utf-8' }),
     })
     const replacement = await this.api<{ sha: string }>('/git/trees', {
       method: 'POST', body: JSON.stringify({ base_tree: parent.tree.sha, tree: [
@@ -164,6 +294,7 @@ export class GitHubStore implements Store {
     const saved = { ...next, sha: blob.sha }
     this.cache.delete(record.path)
     this.cache.set(saved.path, saved)
+    if (this.persistentCache && saved.sha) void this.persistentCache.setMany([[saved.sha, serialized]])
     return saved
   }
 }
@@ -179,11 +310,14 @@ export function readConnection(): Connection | null {
   } catch { return null }
 }
 export function persistConnection(connection: Connection) {
-  forgetConnection()
+  localStorage.removeItem(key)
+  sessionStorage.removeItem(key)
+  if (!connection.remember) void clearAllBlobCaches()
   const storage = connection.remember ? localStorage : sessionStorage
   storage.setItem(key, JSON.stringify(connection))
 }
 export function forgetConnection() {
   localStorage.removeItem(key)
   sessionStorage.removeItem(key)
+  void clearAllBlobCaches()
 }

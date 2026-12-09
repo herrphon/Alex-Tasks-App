@@ -108,6 +108,7 @@ export default function App() {
   const [today, setToday] = useState(localDate())
   const activeStore = useRef(store)
   activeStore.current = store
+  const skipInitialRefreshFor = useRef<Store | null>(null)
   const revision = useRef(0)
   const writeInFlight = useRef(false)
   const records = snapshot?.records ?? []
@@ -126,7 +127,14 @@ export default function App() {
     finally { if (activeStore.current === store) setLoading(false) }
   }, [store])
 
-  useEffect(() => { if (store) void refresh().catch(() => {}) }, [store, refresh])
+  useEffect(() => {
+    if (!store) return
+    if (skipInitialRefreshFor.current === store) {
+      skipInitialRefreshFor.current = null
+      return
+    }
+    void refresh().catch(() => {})
+  }, [store, refresh])
   useEffect(() => {
     const timer = window.setInterval(() => setToday(localDate()), 60_000)
     const onFocus = () => setToday(localDate())
@@ -147,6 +155,7 @@ export default function App() {
     const nextStore = new GitHubStore(next)
     const result = await nextStore.load()
     persistConnection(next)
+    skipInitialRefreshFor.current = nextStore
     setSnapshot(result); setStore(nextStore); setConnection(next); setError('')
   }
   const disconnect = () => {
