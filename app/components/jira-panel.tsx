@@ -1,7 +1,8 @@
-import { Check, ExternalLink, RefreshCw } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, RefreshCw, TriangleAlert } from 'lucide-react'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Card, CardContent, CardHeader } from './ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog'
 import { Notice } from './workspace-ui'
 import { jiraEntries, jiraKeys, jiraReviewVersions, type JiraConfig, type JiraSnapshot } from '../jira'
 import { type RecordFile } from '../model'
@@ -10,16 +11,42 @@ function time(value: string | null) {
   return value ? new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : 'Not yet'
 }
 
-export function JiraSyncStatus({ config, snapshot, repository }: { config?: JiraConfig; snapshot?: JiraSnapshot; repository: string }) {
+export function JiraSyncStatus({ config, snapshot, repository, compact = false }: { config?: JiraConfig; snapshot?: JiraSnapshot; repository: string; compact?: boolean }) {
   if (!config) return null
   const compatible = snapshot?.base_url === config.base_url ? snapshot : undefined
   const state = !config.enabled ? 'Disabled' : !compatible ? 'Not synced yet' : {
     ready: 'Last run successful', partial: 'Some tickets failed', error: 'Sync failed', disabled: 'Disabled', not_configured: 'Token required',
   }[compatible.state]
+  const workflowUrl = `https://github.com/${repository}/actions/workflows/jira-sync.yml`
+  const lastSuccess = compatible?.last_success_at ?? null
+  if (compact) {
+    const healthy = config.enabled && compatible?.state === 'ready'
+    const attention = config.enabled && !!compatible && ['partial', 'error', 'not_configured'].includes(compatible.state)
+    const label = healthy ? 'Synced' : config.enabled && compatible?.state === 'partial' ? 'Partial sync' : state
+    const shortTime = lastSuccess ? new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(lastSuccess)) : 'Not yet'
+    const icon = attention ? <TriangleAlert className="size-3.5 shrink-0 text-amber-700"/> : healthy ? <Check className="size-3.5 shrink-0 text-primary"/> : <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground"/>
+    return <section className="jira-overview-status" aria-label="Jira sync status"><Dialog>
+      <DialogTrigger asChild><Button variant="ghost" className="h-auto min-h-7 max-w-full flex-wrap justify-end gap-1.5 px-1 py-1 text-[11px] font-normal" title={`Last complete sync: ${time(lastSuccess)}. Inspect Jira sync.`} aria-label={`Jira: ${label}. Last complete sync: ${time(lastSuccess)}. Inspect sync details`}>
+        {icon}<span className="font-medium">Jira</span><span className={attention ? 'text-amber-800' : 'text-muted-foreground'}>{label}</span><span className="text-muted-foreground">· {shortTime}</span><ChevronDown className="size-3"/>
+      </Button></DialogTrigger>
+      <DialogContent className="sm:max-w-sm"><DialogHeader><DialogTitle>Jira sync</DialogTitle><DialogDescription>Read-only source context for your workspace.</DialogDescription></DialogHeader>
+        <div className="flex items-center gap-2 text-sm">{icon}{state}</div>
+        <dl className="grid gap-1 text-xs"><dt className="text-muted-foreground">Last complete sync</dt><dd>{time(lastSuccess)}</dd></dl>
+        {compatible?.error && <p className="break-words text-xs text-destructive">{compatible.error.message}</p>}
+        {config.enabled && compatible?.state === 'partial' && <p className="text-xs text-muted-foreground">Some tickets could not be fetched. The timestamp shows the last complete sync.</p>}
+        {config.enabled && compatible?.state === 'not_configured' && <p className="text-xs text-muted-foreground">Configure the Jira token for the sync workflow.</p>}
+        {config.enabled && !compatible && <p className="text-xs text-muted-foreground">No sync snapshot is available yet.</p>}
+        {(!config.enabled || compatible?.state === 'disabled') && <p className="text-xs text-muted-foreground">Jira synchronization is disabled.</p>}
+        {healthy && Object.keys(compatible.issues).length === 0 && <p className="text-xs text-muted-foreground">Add a Jira browse link to an open task to start tracking it.</p>}
+        <p className="text-xs leading-relaxed text-muted-foreground">Scheduled sync runs about every 30 minutes; Refresh loads the latest saved snapshot.</p>
+        <Button variant="outline" size="sm" asChild><a href={workflowUrl} target="_blank" rel="noreferrer">Run / inspect sync <ExternalLink/></a></Button>
+      </DialogContent>
+    </Dialog></section>
+  }
   return <div className="mb-5 rounded-lg border bg-card px-4 py-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2 text-xs"><RefreshCw className="size-3.5 text-primary"/><span className="font-medium">Jira</span><Badge variant="outline">{state}</Badge><span className="text-muted-foreground">Last complete sync: {time(compatible?.last_success_at ?? null)}</span></div>
-      <Button variant="ghost" size="sm" asChild><a href={`https://github.com/${repository}/actions/workflows/jira-sync.yml`} target="_blank" rel="noreferrer">Run / inspect sync <ExternalLink/></a></Button>
+      <Button variant="ghost" size="sm" asChild><a href={workflowUrl} target="_blank" rel="noreferrer">Run / inspect sync <ExternalLink/></a></Button>
     </div>
     {compatible?.error && <p className="mt-2 text-xs text-destructive">{compatible.error.message}</p>}
     {compatible?.state === 'ready' && Object.keys(compatible.issues).length === 0 && <p className="mt-2 text-xs text-muted-foreground">Add a Jira browse link to an open task to start tracking it. Scheduled sync runs about every 30 minutes; Refresh loads the latest saved snapshot.</p>}

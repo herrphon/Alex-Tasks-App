@@ -113,6 +113,12 @@ export function isInbox(record: RecordFile) {
   return (isTask(record) || record.meta.kind === 'note') && record.meta.status === 'Inbox'
 }
 
+/** Completion dates are not recorded; use the last update to order closed personal tasks. */
+export function closedTasks(records: RecordFile[]) {
+  return records.filter(record => isTask(record) && record.meta.status === 'Done')
+    .sort((a, b) => b.meta.updated_at.localeCompare(a.meta.updated_at))
+}
+
 export function todaySections(records: RecordFile[], today = localDate()) {
   const open = records.filter(isOpen)
   const byDate = (field: 'follow_up' | 'due') => (a: RecordFile, b: RecordFile) =>

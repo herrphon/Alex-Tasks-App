@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronRight, Circle, CircleCheck, Clock3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronRight, CircleCheck, Clock3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
 import { GitHubStore, forgetConnection, persistConnection, readConnection, type Connection, type Store } from './github'
-import { addDays, isInbox, isOpen, isTask, localDate, newRecord, roles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
+import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, roles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
 import { Checkbox } from './components/ui/checkbox'
@@ -78,7 +78,7 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira }: {
   const team = all.find(r => r.meta.id === meta.teams[0])
   const task = isTask(record)
   return <article className={`task-row ${meta.status === 'Done' ? 'completed' : ''}`}>
-    {task ? <Button variant="ghost" size="icon-sm" className="complete-button text-muted-foreground" disabled={busy} aria-label={meta.status === 'Done' ? `Reopen ${meta.title}` : `Complete ${meta.title}`} onClick={() => update(record, { status: meta.status === 'Done' ? 'Open' : 'Done' })}>{meta.status === 'Done' ? <CircleCheck className="size-5"/> : <Circle className="size-5"/>}</Button> : <span className="row-kind"><MessageSquare size={18}/></span>}
+    <span className="row-kind" aria-hidden="true">{task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
     <Button variant="ghost" className="task-content h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal p-0 text-left hover:bg-transparent" onClick={() => open(record)}><span className="task-title">{meta.title}</span><span className="task-subtitle">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span></Button>
     <div className="row-labels">{meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
       {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
@@ -86,7 +86,7 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira }: {
       {hasJiraUpdate(record, jiraConfig, jira) && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
       {meta.kind === 'note' && jiraLinkKeys(record).length > 0 && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
     </div>
-    {task && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
+    {task && meta.status !== 'Done' && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
   </article>
 }
 
@@ -112,6 +112,7 @@ export default function App() {
   const writeInFlight = useRef(false)
   const records = snapshot?.records ?? []
   const sections = useMemo(() => todaySections(records, today), [records, today])
+  const closed = useMemo(() => closedTasks(records), [records])
 
   const refresh = useCallback(async () => {
     if (!store) return
@@ -192,13 +193,16 @@ export default function App() {
   const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
   const navigate = (next: View) => { setEditor(null); setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams') }
+  const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
+    {rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
+    {items.length > 0 && <Button variant="ghost" className="m-2 text-primary" onClick={() => { navigate('Tasks'); setStatus('Done') }}>View all closed tasks <ArrowRight/></Button>}
+  </Section>
   const pendingImports = records.filter(r => r.meta.kind === 'candidate' && r.meta.disposition === 'Pending').length
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
 
   if (!connection) return <Login connect={connect}/>
   return <div className={cn('app-shell', editor && 'has-editor')}>
     <aside className="sidebar"><a className="brand" href="#today" onClick={e => { e.preventDefault(); navigate('Today') }}><span className="brand-mark"><Check size={22}/></span><span>Alex Tasks<span className="brand-subtitle">Your working context</span></span></a>
-      <Button className="capture-button max-[760px]:hidden" onClick={() => capture()}><Plus/>Quick Capture</Button>
       <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.inbox.length > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.inbox.length}</Badge>}{name === 'Imports' && pendingImports > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{pendingImports}</Badge>}</Button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
     </aside>
@@ -212,16 +216,17 @@ export default function App() {
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {notice && <div className="mb-4 flex items-center gap-2 text-sm text-primary" role="status"><Check size={16}/>{notice}<Button variant="ghost" size="icon-sm" aria-label="Dismiss notification" onClick={() => setNotice('')}><X/></Button></div>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
-        <JiraSyncStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/>
+        {view !== 'Today' && <JiraSyncStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/>}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
           {view === 'Today' ? <>
-            <div className="daily-overview"><div><span className="overview-number">{sections.focus.length}</span><span>in focus</span></div><div><span className="overview-number">{sections.followUps.length}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => { navigate('Tasks'); setStatus('Waiting') }}>waiting on others <ArrowRight/></Button></div><p>One next step at a time.</p></div>
+            <div className="daily-overview"><div><span className="overview-number">{sections.focus.length}</span><span>in focus</span></div><div><span className="overview-number">{sections.followUps.length}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => { navigate('Tasks'); setStatus('Waiting') }}>waiting on others <ArrowRight/></Button></div>{snapshot.jiraConfig ? <JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/> : <p>One next step at a time.</p>}</div>
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
               <Section title="Follow-ups" icon={<Clock3 size={18}/>} count={sections.followUps.length} hint="Today & overdue">{rows(sections.followUps, 'No follow-ups due. Your waiting items can rest here until it is time.')}</Section>
               {jiraUpdates.length > 0 && <Section title="Jira Updates" icon={<RefreshCw size={18}/>} count={jiraUpdates.length} hint="Review your next step">{rows(jiraUpdates, '')}</Section>}
               <Section title="Due Soon" icon={<CircleCheck size={18}/>} count={sections.dueSoon.length} hint="Next 7 days & overdue">{rows(sections.dueSoon, 'No deadlines approaching in the next seven days.')}</Section>
+              {recentlyClosed(closed)}
             </div><div className="today-secondary"><Section title="Inbox" icon={<Inbox size={18}/>} count={sections.inbox.length}>
               <p className="px-5 pt-4 pb-2 text-xs text-muted-foreground">A landing place, not another to-do list.</p>
               {sections.inbox.slice(0, 5).map(record => <Button variant="ghost" className="inbox-item h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left whitespace-normal" key={record.meta.id} onClick={() => open(record)}><span className="inbox-dot"/><span className="min-w-0 flex-1"><strong className="block text-xs font-medium">{record.meta.title}</strong><small className="mt-1 block text-[11px] text-muted-foreground">{record.meta.kind === 'note' ? 'Note' : 'Task'} · {dateLabel(record.meta.created_at.slice(0, 10), today)}</small></span><ChevronRight/></Button>)}
@@ -247,9 +252,10 @@ export default function App() {
               if (view === 'Notes') return record.meta.kind === 'note'
               return isTask(record) && (status === 'All statuses' || status === 'Active' && record.meta.status !== 'Done' || record.meta.status === status as Status)
             }).sort((a, b) => b.meta.updated_at.localeCompare(a.meta.updated_at)), 'Nothing here yet. Capture a new item or adjust your filters.')}</Card>}
+            {view === 'Tasks' && status === 'Active' && <div className="mt-6">{recentlyClosed(closed.filter(matches))}</div>}
           </>}
         </>}
-      </main><footer className="workspace-footer"><span>Small steps. Clear context.</span><span>Stored in GitHub · Yours to keep.</span></footer></>}
+      </main><footer className="workspace-footer"><span>Stored in GitHub · Yours to keep.</span></footer></>}
     </div>
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
     {!editor && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
