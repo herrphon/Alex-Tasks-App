@@ -20,17 +20,11 @@ const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has
 
 type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics' | 'Imports'
 const navigation = [
-  { name: 'Today', icon: Sun }, { name: 'Tasks', icon: LayoutList }, { name: 'Inbox', icon: Inbox },
+  { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
   { name: 'Notes', icon: MessageSquare }, { name: 'People', icon: Users }, { name: 'Teams', icon: Folder },
   { name: 'Topics', icon: BookOpen }, { name: 'Imports', icon: ArrowDownToLine },
 ] as const
 const kindFor = { People: 'person', Teams: 'team', Topics: 'topic' } as const
-const descriptions: Partial<Record<View, string>> = {
-  Today: 'A clear view of what deserves your attention.',
-  Inbox: 'Capture first. Make sense of it when you have a moment.', Notes: 'Conversations, decisions, and things worth remembering.',
-  People: 'Team, topics, and the things worth remembering.', Teams: 'Keep your teams and their work in perspective.',
-  Topics: 'The bigger picture, connected to the next small step.', Imports: 'Decide what belongs in your working context.',
-}
 
 function Login({ connect }: { connect: (connection: Connection) => Promise<void> }) {
   const [repository, setRepository] = useState('')
@@ -229,7 +223,7 @@ export default function App() {
         close={() => setEditor(current => current === editor ? null : current)}
         open={next => setEditor(current => current === editor ? { record: next, isNew: !next.sha, key: `${next.meta.id}:${next.path}` } : current)}
         isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
-      <main className="main-content"><div className="page-heading"><div><span className="eyebrow">{view === 'Today' ? date : 'Your workspace'}</span><h1>{view}</h1>{descriptions[view] && <p>{descriptions[view]}</p>}</div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
+      <main className="main-content"><div className="page-heading"><div><span className="eyebrow">{view === 'Today' ? date : 'Your workspace'}</span><h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
         {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {notice && <div className="mb-4 flex items-center gap-2 text-sm text-primary" role="status"><Check size={16}/>{notice}<Button variant="ghost" size="icon-sm" aria-label="Dismiss notification" onClick={() => setNotice('')}><X/></Button></div>}
