@@ -248,7 +248,7 @@ export default function App() {
             }).sort((a, b) => b.meta.updated_at.localeCompare(a.meta.updated_at)), 'Nothing here yet. Capture a new item or adjust your filters.')}</Card>}
           </>}
         </>}
-      </main><footer className="workspace-footer"><span>Small steps. Clear context.</span><span>Stored in GitHub · Yours to keep.</span></footer></>}
+      </main><footer className="workspace-footer"><span>Stored in GitHub · Yours to keep.</span></footer></>}
     </div>
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
     {!editor && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
