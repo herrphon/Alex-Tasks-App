@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { ArrowUpRight, BookOpen, Folder, MessageSquare, Pencil, Plus, Search, X } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { ArrowUpRight, BookOpen, ChevronDown, ChevronRight, Folder, MessageSquare, Pencil, Plus, Search, X } from 'lucide-react'
 import { connected, newRecord, roles, type RecordFile } from '../model'
 import { peopleDirectory } from '../people'
 import { MarkdownBody } from '../Editor'
@@ -8,6 +8,7 @@ import { Button } from './ui/button'
 import { Card } from './ui/card'
 import { Input } from './ui/input'
 import { Choice, StatusBadge } from './workspace-ui'
+import { PersonAvatar } from './person-avatar'
 
 type Props = {
   records: RecordFile[]
@@ -22,7 +23,6 @@ type Props = {
   open: (record: RecordFile) => void
 }
 
-const initials = (title: string) => title.trim().split(/\s+/).map(word => word[0]).slice(0, 2).join('')
 const dateLabel = (iso: string) => new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })
 
 function NoteEntry({ note, topics, open }: { note: RecordFile; topics: RecordFile[]; open: Props['open'] }) {
@@ -37,6 +37,14 @@ export default function PeopleDirectory({ records, selected, select, query, setQ
   const { teams, people, visible, groups } = peopleDirectory(records, query, role, team)
   const entry = visible.find(({ person }) => person.meta.id === selected) ?? visible[0]
   const heading = useRef<HTMLHeadingElement>(null)
+  const rosterId = useId()
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
+  const toggleGroup = (id: string) => setCollapsed(current => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
   const choose = (id: string) => {
     select(id)
     if (window.matchMedia('(max-width: 900px)').matches) requestAnimationFrame(() => {
@@ -56,15 +64,17 @@ export default function PeopleDirectory({ records, selected, select, query, setQ
       </div>
       <p className="mt-3 text-xs text-muted-foreground" role="status">{visible.length} {visible.length === 1 ? 'person' : 'people'}</p>
       {groups.map(group => <section key={group.id} className="mt-6">
-        <h2 className="people-roster-heading"><Folder size={13} aria-hidden="true"/>{group.title}<span>{group.people.length}</span></h2>
-        {group.people.map(({ person, topics }) => <Button key={person.meta.id} variant="ghost" aria-pressed={person.meta.id === entry?.person.meta.id} onClick={() => choose(person.meta.id)} className={cn('people-roster-row', person.meta.id === entry?.person.meta.id && 'bg-accent text-accent-foreground')}>
-          <span className="people-avatar" aria-hidden="true">{initials(person.meta.title)}</span><span className="min-w-0 flex-1"><strong>{person.meta.title}</strong><small>{topics.map(topic => topic.meta.title).join(' · ') || 'No topics yet'}</small></span><ArrowUpRight className="shrink-0"/>
-        </Button>)}
+        <h2><Button variant="ghost" className="people-roster-heading" aria-expanded={!collapsed.has(group.id)} aria-controls={`${rosterId}-${group.id}`} onClick={() => toggleGroup(group.id)}>
+          {collapsed.has(group.id) ? <ChevronRight aria-hidden="true"/> : <ChevronDown aria-hidden="true"/>}<Folder aria-hidden="true"/><span className="min-w-0 flex-1">{group.title}</span><span>{group.people.length}</span>
+        </Button></h2>
+        <div id={`${rosterId}-${group.id}`} hidden={collapsed.has(group.id)}>{group.people.map(({ person, topics }) => <Button key={person.meta.id} variant="ghost" aria-pressed={person.meta.id === entry?.person.meta.id} onClick={() => choose(person.meta.id)} className={cn('people-roster-row', person.meta.id === entry?.person.meta.id && 'bg-accent text-accent-foreground')}>
+          <PersonAvatar person={person}/><span className="min-w-0 flex-1"><strong>{person.meta.title}</strong><small>{topics.map(topic => topic.meta.title).join(' · ') || 'No topics yet'}</small></span><ArrowUpRight className="shrink-0"/>
+        </Button>)}</div>
       </section>)}
     </section>
     {entry ? <Card key={entry.person.meta.id} className="people-directory-detail gap-0 shadow-none">
       <header className="flex flex-wrap items-center gap-3">
-        <span className="people-avatar large" aria-hidden="true">{initials(entry.person.meta.title)}</span>
+        <PersonAvatar person={entry.person} large/>
         <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="people-person-title">{entry.person.meta.title}</h2><div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">{entry.teams.length ? entry.teams.map(record => <Button key={record.meta.id} variant="link" className="h-auto max-w-full p-0 text-left text-xs whitespace-normal font-normal" onClick={() => open(record)}>{record.meta.title}</Button>) : 'No team assigned'}</div></div>
         <Button variant="ghost" size="icon-sm" onClick={() => { select(entry.person.meta.id); open(entry.person) }} aria-label={`Edit person: ${entry.person.meta.title}`} title="Edit person, team and topics"><Pencil/></Button>
       </header>

@@ -68,11 +68,11 @@
   .entity-footer { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: auto; color: var(--muted-foreground); font-size: 11px; gap: 12px; }
   .people-directory { display: grid; grid-template-columns: minmax(220px, .75fr) minmax(0, 1.4fr); gap: 30px; align-items: start; }
   .people-roster { min-width: 0; }
-  .people-avatar { width: 34px; height: 34px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: var(--accent-foreground); font-size: 11px; font-weight: 600; }
+  .people-avatar { position: relative; overflow: hidden; width: 34px; height: 34px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: var(--accent-foreground); font-size: 11px; font-weight: 600; }
+  .people-avatar-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .people-avatar.large { width: 58px; height: 58px; font-size: 19px; }
   .people-person-title { font-size: 23px; line-height: 1.2; letter-spacing: -.8px; overflow-wrap: anywhere; scroll-margin-top: 24px; }
-  .people-roster-heading { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted-foreground); padding: 0 10px 10px; overflow-wrap: anywhere; }
-  .people-roster-heading > span { margin-left: auto; }
+  .people-roster-heading { display: flex; width: 100%; height: auto; align-items: center; gap: 8px; font-size: 11px; color: var(--muted-foreground); padding: 8px 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
   .people-roster-row { width: 100%; height: auto; min-height: 76px; justify-content: start; padding: 13px 10px; text-align: left; gap: 12px; white-space: normal; overflow-wrap: anywhere; }
   .people-roster-row strong { display: block; font-size: 13px; font-weight: 500; }
   .people-roster-row small { display: block; font-size: 11px; font-weight: 400; color: var(--muted-foreground); margin-top: 4px; }

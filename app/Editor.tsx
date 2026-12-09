@@ -217,6 +217,7 @@ export default function Editor({ initial, records, repository, branch, save, con
           {!isNew && <p className="file-path"><a href={`https://github.com/${repository}/blob/${encodeURIComponent(branch)}/${record.path}`} target="_blank" rel="noreferrer">{record.path} <ExternalLink size={12}/></a></p>}
           </article>
           <aside className="document-properties" aria-label="Record properties">
+           {meta.kind === 'person' && <div><Field label="Email"><Input type="email" value={typeof meta.email === 'string' ? meta.email : ''} onChange={event => update({ email: event.target.value })} placeholder="person@example.com"/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">Used for a Gravatar photo when available; otherwise initials are shown.</p></div>}
           {hasStatus && <RecordStatusPicker label={statusLabel} id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
           {meta.kind === 'candidate' && <>
             <Field label="Import decision"><Choice label="Import decision" value={meta.disposition} onValueChange={value => update({ disposition: value as Meta['disposition'], ...(value === 'Active' && meta.disposition !== 'Active' ? { status: 'Open' } : {}) })} options={[
