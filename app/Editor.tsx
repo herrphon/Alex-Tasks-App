@@ -46,9 +46,13 @@ type Props = {
 }
 
 export default function Editor({ initial, records, repository, branch, save, convert, refresh, close, open, isNew, initialUnsaved, jiraConfig, jira }: Props) {
-  // A blank Quick Capture shares one recoverable slot; prefilled new records (e.g. linked tasks) keep their own draft.
-  const blankCapture = isNew && ['task', 'note'].includes(initial.meta.kind) && !initial.meta.title && !initial.body && !initial.meta.related.length
-  const draftKey = `alex-tasks:draft:v1:${repository}:${branch}:${blankCapture ? 'capture' : initial.meta.id}`
+  // Blank captures and person-linked notes have recoverable slots; other prefilled records keep their own draft.
+  const emptyCapture = isNew && ['task', 'note'].includes(initial.meta.kind) && !initial.meta.title && !initial.body
+  const blankCapture = emptyCapture
+    && [initial.meta.related, initial.meta.people, initial.meta.teams, initial.meta.topics, initial.meta.roles, initial.meta.links].every(values => !values.length)
+  const personCapture = emptyCapture && initial.meta.kind === 'note' && initial.meta.people.length === 1
+    && [initial.meta.related, initial.meta.teams, initial.meta.topics, initial.meta.roles, initial.meta.links].every(values => !values.length)
+  const draftKey = `alex-tasks:draft:v1:${repository}:${branch}:${blankCapture ? 'capture' : personCapture ? `person-note:${initial.meta.people[0]}` : initial.meta.id}`
   const [record, setRecord] = useState<RecordFile>(() => {
     try {
       const saved = sessionStorage.getItem(draftKey)
@@ -86,7 +90,7 @@ export default function Editor({ initial, records, repository, branch, save, con
 
   useEffect(() => {
     if (isNew) titleInput.current?.focus()
-    else heading.current?.focus()
+    else heading.current?.focus({ preventScroll: true })
   }, [isNew])
   useEffect(() => {
     if (error) errorNotice.current?.scrollIntoView({ block: 'nearest' })
@@ -170,15 +174,14 @@ export default function Editor({ initial, records, repository, branch, save, con
     if (event.key === 'Escape' && !event.defaultPrevented && !busy && !confirmation) { event.preventDefault(); close() }
   }}>
       <form onSubmit={handleSave} aria-busy={busy} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <header className="document-header">
-          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Back to workspace</Button>
-          <h1 id={headingId} ref={heading} tabIndex={-1} className="document-heading">{isNew ? 'Quick capture' : 'Your working notes'}<span className="sr-only"> — {initial.meta.title || `New ${meta.kind}`}</span></h1>
-          {isTask(record) && <Toggle type="button" aria-label="Keep in Focus" title="Keep in Focus" disabled={busy} pressed={meta.focus} onPressedChange={focus => update({ focus })} className="text-primary"><Star fill={meta.focus ? 'currentColor' : 'none'}/></Toggle>}
-        </header>
         {hasStatus && <MobileRecordStatus label={statusLabel} status={meta.status} disabled={busy} targetId={statusPickerId} onChangeRequested={showStatusPicker}/>}
         <div ref={documentScroller} inert={busy} className="document-layout">
           <article className="document-paper">
-          <span className="eyebrow">{meta.kind === 'candidate' ? 'Import candidate' : meta.kind} / Working document</span>
+          <div className="flex items-center justify-between gap-4">
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Back to workspace</Button>
+            {isTask(record) && <Toggle type="button" aria-label="Keep in Focus" title="Keep in Focus" disabled={busy} pressed={meta.focus} onPressedChange={focus => update({ focus })} className="text-primary"><Star fill={meta.focus ? 'currentColor' : 'none'}/></Toggle>}
+          </div>
+          <h1 id={headingId} ref={heading} tabIndex={-1} className="eyebrow">{meta.kind === 'candidate' ? 'Import candidate' : meta.kind} / Working document<span className="sr-only"> — {initial.meta.title || `New ${meta.kind}`}</span></h1>
           {dirty && !isNew && <Notice className="mb-0">Unsaved draft restored or in progress. Save to update GitHub.</Notice>}
           {storageError && <Notice className="mb-0">Device storage is unavailable. Keep this window open until your draft is saved.</Notice>}
           {(error || conflict || changedRemotely) && <div ref={errorNotice}>
