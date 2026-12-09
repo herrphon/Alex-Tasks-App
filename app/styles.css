@@ -36,11 +36,12 @@
   .page-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; gap: 15px; }
   .page-heading p { color: var(--muted-foreground); font-size: 13px; margin-top: 8px; }
   .heading-add { margin-top: 15px; }
-  .daily-overview { display: flex; align-items: center; gap: 29px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 17px 0; margin-bottom: 27px; }
+  .daily-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 29px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 17px 0; margin-bottom: 27px; }
   .daily-overview > div { display: flex; align-items: baseline; gap: 8px; }
   .daily-overview > div > span:not(.overview-number) { font-size: 12px; color: var(--muted-foreground); }
   .overview-number { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .daily-overview > p { margin-left: auto; font-size: 11px; color: var(--muted-foreground); font-style: italic; }
+  .jira-overview-status { margin-left: auto; max-width: 100%; }
   .today-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 24px; align-items: start; }
   .today-primary, .today-secondary { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
   .task-row { display: flex; align-items: center; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
@@ -172,6 +173,7 @@
     .page-heading { margin-bottom: 23px; } h1 { font-size: 30px; } .page-heading p { font-size: 12px; }
     .daily-overview { gap: 20px; padding: 13px 0; margin-bottom: 20px; } .daily-overview > div { flex-direction: column; gap: 1px; }
     .daily-overview > div > span:not(.overview-number) { font-size: 11px; }
+    .jira-overview-status { flex-basis: 100%; display: flex; justify-content: flex-end; }
     .today-layout { gap: 18px; } .today-primary { gap: 17px; } .today-secondary { display: flex; gap: 17px; }
     .task-row { padding: 14px 10px; gap: 7px; flex-wrap: wrap; } .task-content { flex-basis: calc(100% - 85px); }
     .row-labels { order: 4; margin-left: 39px; max-width: 100%; justify-content: flex-start; } .focus-button { margin-left: auto; }
