@@ -14,6 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Choice, Field, Notice, StatusBadge } from './components/workspace-ui'
 import { JiraPanel } from './components/jira-panel'
 import { jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
+import { MobileTaskStatus, TaskStatusPicker } from './components/task-status-picker'
 
 export function MarkdownBody({ body }: { body: string }) {
   return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
@@ -63,11 +64,15 @@ export default function Editor({ initial, records, repository, branch, save, con
   const [storageError, setStorageError] = useState(false)
   const [confirmation, setConfirmation] = useState<'discard' | 'reconcile' | null>(null)
   const headingId = useId()
+  const statusPickerId = useId()
+  const statusPicker = useRef<HTMLElement>(null)
+  const documentScroller = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const titleInput = useRef<HTMLTextAreaElement>(null)
   const errorNotice = useRef<HTMLDivElement>(null)
   const starting = useRef(JSON.stringify(initial))
   const dirty = !!initialUnsaved || JSON.stringify(record) !== starting.current
+  const draftStored = useRef(dirty)
   const saved = useRef(false)
   const meta = record.meta
   const noteJiraKeys = meta.kind === 'note' ? jiraLinkKeys(record) : []
@@ -81,8 +86,12 @@ export default function Editor({ initial, records, repository, branch, save, con
   }, [error])
 
   useEffect(() => {
-    if (saved.current || !dirty) return
-    try { sessionStorage.setItem(draftKey, JSON.stringify(record)) }
+    if (saved.current || !dirty && !draftStored.current) return
+    try {
+      if (dirty) sessionStorage.setItem(draftKey, JSON.stringify(record))
+      else sessionStorage.removeItem(draftKey)
+      draftStored.current = dirty
+    }
     catch { setStorageError(true) }
   }, [record, draftKey, dirty])
   useEffect(() => {
@@ -141,6 +150,14 @@ export default function Editor({ initial, records, repository, branch, save, con
   const latest = records.find(r => r.meta.id === meta.id)
   const changedRemotely = !!latest && latest.sha !== record.sha
   const movedRemotely = !!latest && latest.path !== record.path
+  const showStatusPicker = () => {
+    const picker = statusPicker.current
+    const scroller = documentScroller.current
+    if (!picker || !scroller) return
+    // Scroll only the document so mobile navigation and the status summary stay visible.
+    scroller.scrollTop += picker.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16
+    picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
+  }
 
   return <main className="document-editor" aria-labelledby={headingId} onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !busy && !confirmation) { event.preventDefault(); close() }
@@ -151,7 +168,8 @@ export default function Editor({ initial, records, repository, branch, save, con
           <h1 id={headingId} ref={heading} tabIndex={-1} className="document-heading">{isNew ? 'Quick capture' : 'Your working notes'}<span className="sr-only"> — {initial.meta.title || `New ${meta.kind}`}</span></h1>
           {isTask(record) && <Toggle type="button" aria-label="Keep in Focus" title="Keep in Focus" disabled={busy} pressed={meta.focus} onPressedChange={focus => update({ focus })} className="text-primary"><Star fill={meta.focus ? 'currentColor' : 'none'}/></Toggle>}
         </header>
-        <div inert={busy} className="document-layout">
+        {isTask(record) && <MobileTaskStatus status={meta.status} disabled={busy} targetId={statusPickerId} onChangeRequested={showStatusPicker}/>}
+        <div ref={documentScroller} inert={busy} className="document-layout">
           <article className="document-paper">
           <span className="eyebrow">{meta.kind === 'candidate' ? 'Import candidate' : meta.kind} / Working document</span>
           {dirty && !isNew && <Notice className="mb-0">Unsaved draft restored or in progress. Save to update GitHub.</Notice>}
@@ -186,6 +204,7 @@ export default function Editor({ initial, records, repository, branch, save, con
           {!isNew && <p className="file-path"><a href={`https://github.com/${repository}/blob/${encodeURIComponent(branch)}/${record.path}`} target="_blank" rel="noreferrer">{record.path} <ExternalLink size={12}/></a></p>}
           </article>
           <aside className="document-properties" aria-label="Record properties">
+          {isTask(record) && <TaskStatusPicker id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
           <div><span className="eyebrow">At a glance</span><h2>{meta.kind === 'task' ? 'Task' : meta.kind === 'candidate' ? 'Import' : meta.kind === 'note' ? 'Note' : 'Context'} properties</h2></div>
           {meta.kind === 'candidate' && <>
             <Field label="Import decision"><Choice label="Import decision" value={meta.disposition} onValueChange={value => update({ disposition: value as Meta['disposition'], ...(value === 'Active' && meta.disposition !== 'Active' ? { status: 'Open' } : {}) })} options={[
@@ -194,7 +213,7 @@ export default function Editor({ initial, records, repository, branch, save, con
             {meta.source && <p className="source-line">Source #{meta.source.number} · {meta.source.state}{meta.source.parent ? ` · Parent #${meta.source.parent}` : ''} · <a href={meta.source.url} target="_blank" rel="noreferrer">Open GitHub issue <ExternalLink size={12}/></a></p>}
           </>}
           {(isTask(record) || meta.kind === 'candidate' || meta.kind === 'note') && <div className="document-property-fields">
-            <Field label="Status"><Choice label="Status" value={meta.status} onValueChange={value => update({ status: value as Meta['status'] })} options={statuses}/></Field>
+            {!isTask(record) && <Field label="Status"><Choice label="Status" value={meta.status} onValueChange={value => update({ status: value as Meta['status'] })} options={statuses}/></Field>}
             {meta.kind !== 'note' && <Field label="Responsibility"><Choice label="Responsibility" value={meta.responsibility} onValueChange={value => update({ responsibility: value as Meta['responsibility'] })} options={['Do', 'Follow up', 'Observe']}/></Field>}
             {meta.kind !== 'note' && <>
               <div><Field label="Follow-up"><Input type="date" value={meta.follow_up ?? ''} onChange={e => update({ follow_up: e.target.value || null })}/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">When to revisit</p></div>
