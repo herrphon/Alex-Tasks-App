@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRightLeft, Check, Copy, ExternalLink, FileText, Save, Star } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, ArrowRightLeft, BookOpen, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Star, Users } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
@@ -16,6 +16,10 @@ import { JiraPanel } from './components/jira-panel'
 import { jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { MobileRecordStatus, RecordStatusPicker } from './components/record-status-picker'
 import { ResponsibilityPicker } from './components/responsibility-picker'
+
+const recordIcons = {
+  task: LayoutList, note: MessageSquare, person: Users, team: Folder, topic: BookOpen, candidate: ArrowDownToLine,
+} satisfies Record<Kind, typeof FileText>
 
 export function MarkdownBody({ body }: { body: string }) {
   return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
@@ -196,7 +200,10 @@ export default function Editor({ initial, records, repository, branch, save, con
             {editing ? <Textarea id="record-body" className="mt-3 min-h-64 resize-y border-transparent px-0 py-3 text-[15px] leading-loose shadow-none md:text-[15px]" rows={10} value={record.body} onChange={e => setRecord(r => ({ ...r, body: e.target.value }))} placeholder="Capture the conversation, decision, question, or useful context…"/> : <MarkdownBody body={record.body}/>}
             <p className="mt-3 text-[11px] text-muted-foreground">Markdown supported · Keep original notes; append corrections and outcomes.</p>
           </section>
-          {related.length > 0 && <section><h2 className="mb-2 text-sm font-medium">Connected records</h2>{related.map(other => <Button key={other.meta.id} type="button" variant="ghost" className="h-auto w-full justify-start whitespace-normal border-b py-3 text-left" onClick={() => open(other)}><FileText/><span className="flex-1">{other.meta.title}</span>{isTask(other) ? <StatusBadge status={other.meta.status}/> : <span className="text-xs text-muted-foreground">{other.meta.kind}</span>}</Button>)}</section>}
+          {related.length > 0 && <section><h2 className="mb-2 text-sm font-medium">Connected records</h2>{related.map(other => {
+            const Icon = recordIcons[other.meta.kind]
+            return <Button key={other.meta.id} type="button" variant="ghost" className="h-auto w-full justify-start whitespace-normal border-b py-3 text-left" onClick={() => open(other)}><Icon aria-hidden="true"/><span className="flex-1">{other.meta.title}</span>{isTask(other) ? <StatusBadge status={other.meta.status}/> : <span className="text-xs text-muted-foreground">{other.meta.kind}</span>}</Button>
+          })}</section>}
           <section className="document-sources" aria-label="Links and source context">
             <Field label="Links"><Textarea rows={2} value={meta.links.join('\n')} onChange={e => update({ links: e.target.value.split('\n') })} onBlur={() => update({ links: meta.links.map(s => s.trim()).filter(Boolean) })} placeholder="https://…"/></Field>
             <p className="text-xs text-muted-foreground">One HTTP(S) URL per line.{jiraConfig && meta.kind !== 'note' && ` Jira tracking: ${jiraConfig.base_url}/browse/PROJECT-123. Save the task to include it in the next sync.`}</p>
