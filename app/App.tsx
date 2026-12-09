@@ -14,7 +14,9 @@ import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from 
 import { JiraSyncStatus } from './components/jira-panel'
 
 const Editor = lazy(() => import('./Editor'))
-const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
+const prototypeMode = import.meta.env.DEV && new URLSearchParams(location.search).get('prototype') === 'jira'
+const PrototypeJiraStatus = import.meta.env.DEV ? lazy(() => import('./components/prototype-jira-status')) : () => null
+const demoMode = import.meta.env.DEV && (new URLSearchParams(location.search).has('demo') || prototypeMode)
 
 type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics' | 'Imports'
 const navigation = [
@@ -212,11 +214,11 @@ export default function App() {
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {notice && <div className="mb-4 flex items-center gap-2 text-sm text-primary" role="status"><Check size={16}/>{notice}<Button variant="ghost" size="icon-sm" aria-label="Dismiss notification" onClick={() => setNotice('')}><X/></Button></div>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
-        <JiraSyncStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/>
+        {!(prototypeMode && view === 'Today') && <JiraSyncStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/>}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
           {view === 'Today' ? <>
-            <div className="daily-overview"><div><span className="overview-number">{sections.focus.length}</span><span>in focus</span></div><div><span className="overview-number">{sections.followUps.length}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => { navigate('Tasks'); setStatus('Waiting') }}>waiting on others <ArrowRight/></Button></div><p>One next step at a time.</p></div>
+            <div className={cn('daily-overview', prototypeMode && 'prototype-overview')}><div><span className="overview-number">{sections.focus.length}</span><span>in focus</span></div><div><span className="overview-number">{sections.followUps.length}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => { navigate('Tasks'); setStatus('Waiting') }}>waiting on others <ArrowRight/></Button></div>{prototypeMode ? <Suspense><PrototypeJiraStatus config={snapshot?.jiraConfig} snapshot={snapshot?.jira}/></Suspense> : <p>One next step at a time.</p>}</div>
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
               <Section title="Follow-ups" icon={<Clock3 size={18}/>} count={sections.followUps.length} hint="Today & overdue">{rows(sections.followUps, 'No follow-ups due. Your waiting items can rest here until it is time.')}</Section>

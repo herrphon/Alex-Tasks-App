@@ -41,6 +41,12 @@
   .daily-overview > div > span:not(.overview-number) { font-size: 12px; color: var(--muted-foreground); }
   .overview-number { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .daily-overview > p { margin-left: auto; font-size: 11px; color: var(--muted-foreground); font-style: italic; }
+  /* THROWAWAY: compact Jira status prototype, removed after a variant is selected. */
+  .prototype-overview { flex-wrap: wrap; gap: 12px 24px; }
+  .prototype-jira-slot { margin-left: auto; }
+  .prototype-switcher { position: fixed; z-index: 40; bottom: 18px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; width: 280px; padding: 6px 10px 10px; border-radius: 16px; background: #203b33; color: #fff; box-shadow: 0 6px 30px #0003; }
+  .prototype-state { position: absolute; bottom: calc(100% + 8px); right: 0; width: min(360px, 90vw); white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; border-radius: 12px; background: #203b33; box-shadow: 0 6px 30px #0003; }
+  @media (max-width: 760px) { .prototype-jira-slot { flex-basis: 100%; display: flex; justify-content: flex-end; } }
   .today-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 24px; align-items: start; }
   .today-primary, .today-secondary { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
   .task-row { display: flex; align-items: center; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
