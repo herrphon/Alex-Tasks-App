@@ -13,9 +13,11 @@ import { cn } from './lib/utils'
 import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { JiraSyncStatus } from './components/jira-panel'
 import { TaskStatusIcon } from './components/task-status-icon'
+import { initialTopicLibraryState } from './topics'
 
 const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
+const TopicsLibrary = lazy(() => import('./components/topics-library'))
 const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
 
 type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics'
@@ -106,6 +108,7 @@ export default function App() {
   const [role, setRole] = useState('All roles')
   const [team, setTeam] = useState('All teams')
   const [selectedPerson, setSelectedPerson] = useState('')
+  const [topicState, setTopicState] = useState(initialTopicLibraryState)
   const [editor, setEditor] = useState<{ record: RecordFile; isNew: boolean; key: string; pending?: boolean } | null>(null)
   const [today, setToday] = useState(localDate())
   const activeStore = useRef(store)
@@ -163,7 +166,7 @@ export default function App() {
   const disconnect = () => {
     activeStore.current = null
     revision.current++
-    forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setEditor(null); setError(''); setQuery(''); setSelectedPerson('')
+    forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setEditor(null); setError(''); setQuery(''); setSelectedPerson(''); setTopicState(initialTopicLibraryState)
   }
   const open = (record: RecordFile) => setEditor({ record, isNew: !record.sha, key: `${record.meta.id}:${record.path}` })
   const capture = (kind: Kind = 'task') => open(newRecord(kind))
@@ -203,7 +206,7 @@ export default function App() {
   }
   const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
-  const navigate = (next: View) => { setEditor(null); setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams') }
+  const navigate = (next: View) => { setEditor(null); setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams'); setTopicState(initialTopicLibraryState) }
   const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
     {rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
     {items.length > 0 && <Button variant="ghost" className="m-2 text-black hover:text-black" onClick={() => { navigate('Tasks'); setStatus('Done') }}>View all closed tasks <ArrowRight/></Button>}
@@ -245,7 +248,7 @@ export default function App() {
             </Section>
               <Card className="quiet-card gap-3 bg-accent/50 p-5 shadow-none max-[760px]:hidden"><span className="eyebrow mb-0">A useful rhythm</span><h3 className="font-semibold">Clear a little space.</h3><p className="text-xs leading-relaxed text-muted-foreground">Review your Inbox. Pick a few things to focus on. Give waiting items a follow-up date.</p><span className="text-xs text-muted-foreground">Five minutes is a good start.</span></Card>
             </div></div>
-          </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={setSelectedPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : <>
+          </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={setSelectedPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : view === 'Topics' ? <Suspense fallback={<p role="status">Loading topic library…</p>}><TopicsLibrary records={records} state={topicState} setState={setTopicState} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open} update={(record, patch) => void update(record, patch)} busy={saving} today={today}/></Suspense> : <>
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
               {view === 'Tasks' && <Choice label="Filter by status" className="filter-choice" value={status} onValueChange={setStatus} options={['Active', 'All statuses', ...statuses]}/>}
               <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={['All roles', ...roles]}/>

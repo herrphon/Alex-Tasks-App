@@ -11,6 +11,7 @@ export function demoStore(): Store {
   person.meta.id = 'person-sam'; person.path = 'data/wiki/people/person-sam.md'
   const topic = newRecord('topic', 'Developer experience', 'A connected view of our developer workflow.')
   topic.meta.id = 'topic-dx'; topic.path = 'data/wiki/topics/topic-dx.md'
+  topic.meta.pinned = true; topic.meta.roles = ['Architecture', 'Development']; topic.meta.teams = [team.meta.id]
   person.meta.teams = [team.meta.id]; person.meta.topics = [topic.meta.id]
   person.meta.roles = ['People Management']
   const product = newRecord('team', 'Product Team', 'Product discovery and delivery.')
@@ -41,7 +42,23 @@ export function demoStore(): Store {
   const completed = newRecord('task', 'Document the local setup', 'The setup guide is ready for the next onboarding session.')
   completed.meta.status = 'Done'
   completed.meta.teams = [team.meta.id]
-  let records = [team, person, topic, product, robin, casey, morgan, ...conversations, review, followUp, conversation, check, note, idea, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
+  completed.meta.topics = [topic.meta.id]
+  const libraryTopics = [
+    newRecord('topic', 'Build reliability', '## A dependable path to delivery\n\nKeep feedback fast and failures understandable.\n\n- Compare recurring failures\n- Document useful recovery steps\n\nOriginal observations stay in connected notes.'),
+    newRecord('topic', 'Service ownership'),
+    newRecord('topic', 'Architecture decisions', 'Keep the reasoning, tradeoffs, and open questions close to the work they inform.'),
+    newRecord('topic', 'Learning together', 'Share discoveries and make room for questions across the team.'),
+    newRecord('topic', 'A long-running exploration of simpler onboarding across tools and teams', 'Collect the small improvements that make a first day feel less overwhelming.'),
+    newRecord('topic', 'Product discovery', 'Connect customer questions to experiments and what we learn from them.'),
+  ]
+  libraryTopics[0].meta.pinned = true
+  libraryTopics[0].meta.roles = ['Development']
+  libraryTopics[0].meta.teams = [team.meta.id]
+  libraryTopics[2].meta.roles = ['Architecture']
+  libraryTopics[3].meta.roles = ['People Management']
+  libraryTopics[5].meta.teams = [product.meta.id]
+  libraryTopics[0].meta.related = [followUp.meta.id, check.meta.id, note.meta.id, topic.meta.id]
+  let records = [team, person, topic, ...libraryTopics, product, robin, casey, morgan, ...conversations, review, followUp, conversation, check, note, idea, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
   const now = new Date().toISOString()
   const jiraConfig = jiraConfigSchema.parse({ schema: 1, base_url: 'https://jira.example.test' })
   const jira: JiraSnapshot = {
