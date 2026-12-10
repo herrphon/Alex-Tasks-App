@@ -15,7 +15,7 @@ On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an o
 ## First version
 
 - `Today`: Focus, Follow-ups, Due Soon, Inbox.
-- `Tasks`, `Notes`, `People`, `Teams`, `Topics`, and deliberate import review.
+- `Tasks`, `Notes`, `People`, `Teams`, and `Topics`.
 - `People`: searchable, collapsible team directory with person context, topics, conversation notes, and linked open tasks. Add a note directly to a person or edit their context through the document editor. An optional Email field enables Gravatar photos with initials as a fallback; image requests send only the normalized email's SHA-256 hash to Gravatar, without a referrer.
 - Task statuses: Inbox, Open, In Progress, Waiting, Done.
 - Separate follow-up dates and deadlines, roles and context links.
@@ -24,7 +24,7 @@ On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an o
 - Note ↔ task conversion in one Git commit, preserving record IDs and linked context; explicit Jira-sync notices on notes.
 - No application backend, analytics, remote fonts, or public data snapshot.
 
-Read-only Jira Data Center synchronization is available through a workflow in the private data repository. It tracks explicit Jira browse links on open personal tasks, shows recent comments and source changes, and leaves personal statuses and follow-ups untouched. See [Jira setup](docs/JIRA_SYNC.md). Recurring tasks and GitHub-issue synchronization remain the next increment.
+Read-only Jira Data Center synchronization is available through a workflow in the private data repository. It tracks explicit Jira browse links on open personal tasks, shows recent comments and source changes, and leaves personal statuses and follow-ups untouched. See [Jira setup](docs/JIRA_SYNC.md). Recurring tasks remain the next increment.
 
 ## Development
 
@@ -41,15 +41,12 @@ Visit `http://127.0.0.1:5173/?demo=1` for an in-memory synthetic workspace. Demo
 
 ```sh
 npm run validate-data -- /path/to/private-data-repo
-npm run import-issues -- owner/repository /path/to/private-data-repo
 npm run sync:jira -- /path/to/private-data-repo --dry-run
 ```
 
-The importer uses the authenticated `gh` CLI (`GH_TOKEN` may select the data identity). It preserves descriptions, labels, assignees and parent/sub-issue links as candidates. It never updates source issues, never overwrites existing candidates, and refuses destinations inside this public code repository.
-
 ## Data contract
 
-See [docs/DATA_MODEL.md](docs/DATA_MODEL.md). Records are Markdown with YAML frontmatter in `data/tasks`, `data/notes`, `data/imports`, and `data/wiki/{people,teams,topics}`. Use stable IDs and retain unknown metadata. Agents should fetch before editing and use non-force Git pushes. The browser uses GitHub's blob SHA as an optimistic lock.
+See [docs/DATA_MODEL.md](docs/DATA_MODEL.md). Records are Markdown with YAML frontmatter in `data/tasks`, `data/notes`, and `data/wiki/{people,teams,topics}`. Use stable IDs and retain unknown metadata. Agents should fetch before editing and use non-force Git pushes. The browser uses GitHub's blob SHA as an optimistic lock.
 
 ## Deployment
 

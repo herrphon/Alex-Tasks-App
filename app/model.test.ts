@@ -20,15 +20,17 @@ describe('Git-backed record contract', () => {
     record.meta.links = []
     expect(() => parseRecord(serializeRecord(record), 'data/tasks/other.md')).toThrow('Record must be stored')
   })
-  it('keeps imported source status independent from personal task activation', () => {
-    const candidate = newRecord('candidate', 'Old issue')
-    candidate.meta.source = { number: 9, url: 'https://github.com/example/repo/issues/9', state: 'closed', parent: 7, labels: ['epic'] }
-    expect(isTask(candidate)).toBe(false)
-    expect(todaySections([candidate]).inbox).toHaveLength(0)
-    candidate.meta.disposition = 'Active'
-    candidate.meta.status = 'Waiting'
-    expect(isTask(candidate)).toBe(true)
-    expect(parseRecord(serializeRecord(candidate), pathFor(candidate.meta)).meta.source?.state).toBe('closed')
+  it('preserves a migrated task identity and source independently from personal status', () => {
+    const task = newRecord('task', 'Old issue')
+    task.meta.id = 'import-example-9'
+    task.path = pathFor(task.meta)
+    task.meta.source = { number: 9, url: 'https://github.com/example/repo/issues/9', state: 'closed', parent: 7, labels: ['epic'] }
+    task.meta.status = 'Waiting'
+    const parsed = parseRecord(serializeRecord(task), task.path)
+    expect(isTask(parsed)).toBe(true)
+    expect(parsed.meta.id).toBe('import-example-9')
+    expect(parsed.meta.status).toBe('Waiting')
+    expect(parsed.meta.source?.state).toBe('closed')
   })
 })
 
@@ -81,14 +83,13 @@ describe('daily attention', () => {
   it('keeps closed personal tasks discoverable, newest update first, until reopened', () => {
     const older = newRecord('task', 'Previously completed')
     older.meta.status = 'Done'; older.meta.updated_at = '2026-12-01T10:00:00.000Z'
-    const recent = newRecord('candidate', 'Completed imported task')
-    recent.meta.status = 'Done'; recent.meta.disposition = 'Active'; recent.meta.updated_at = '2026-12-09T10:00:00.000Z'
-    const pending = newRecord('candidate', 'Unreviewed import'); pending.meta.status = 'Done'
+    const recent = newRecord('task', 'Recently completed task')
+    recent.meta.status = 'Done'; recent.meta.updated_at = '2026-12-09T10:00:00.000Z'
     const note = newRecord('note', 'Completed note'); note.meta.status = 'Done'
-    const externalClosed = newRecord('candidate', 'Externally closed, still waiting')
-    externalClosed.meta.disposition = 'Active'; externalClosed.meta.status = 'Waiting'
+    const externalClosed = newRecord('task', 'Externally closed, still waiting')
+    externalClosed.meta.status = 'Waiting'
     externalClosed.meta.source = { number: 1, url: 'https://github.com/example/repo/issues/1', state: 'closed', parent: null, labels: [] }
-    const records = [older, pending, note, recent, externalClosed]
+    const records = [older, note, recent, externalClosed]
     expect(closedTasks(records)).toEqual([recent, older])
     expect(records[0]).toBe(older)
     recent.meta.status = 'Open'

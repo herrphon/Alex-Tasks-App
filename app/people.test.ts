@@ -51,12 +51,10 @@ describe('team directory', () => {
     waiting.meta.people = [person.meta.id]
     const done = newRecord('task', 'Completed')
     done.meta.status = 'Done'; done.meta.people = [person.meta.id]
-    const pending = newRecord('candidate', 'Undecided import')
-    pending.meta.people = [person.meta.id]
-    const active = newRecord('candidate', 'Activated import')
-    active.meta.people = [person.meta.id]; active.meta.disposition = 'Active'
+    const active = newRecord('task', 'Active task')
+    active.meta.people = [person.meta.id]
     const unrelated = newRecord('note', 'Unrelated conversation')
-    const entry = peopleDirectory([person, older, newer, waiting, done, pending, active, unrelated]).people[0]
+    const entry = peopleDirectory([person, older, newer, waiting, done, active, unrelated]).people[0]
     expect(entry.notes).toEqual([newer, older])
     expect(entry.tasks).toEqual([active, waiting])
   })

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowDownToLine, ArrowRight, BookOpen, Check, ChevronRight, CircleCheck, Clock3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, ChevronRight, CircleCheck, Clock3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
 import { GitHubStore, forgetConnection, persistConnection, readConnection, type Connection, type Store } from './github'
 import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, roles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
 import { Button } from './components/ui/button'
@@ -18,11 +18,11 @@ const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
 const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
 
-type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics' | 'Imports'
+type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics'
 const navigation = [
   { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
   { name: 'Notes', icon: MessageSquare }, { name: 'People', icon: Users }, { name: 'Teams', icon: Folder },
-  { name: 'Topics', icon: BookOpen }, { name: 'Imports', icon: ArrowDownToLine },
+  { name: 'Topics', icon: BookOpen },
 ] as const
 const kindFor = { People: 'person', Teams: 'team', Topics: 'topic' } as const
 
@@ -106,7 +106,6 @@ export default function App() {
   const [role, setRole] = useState('All roles')
   const [team, setTeam] = useState('All teams')
   const [selectedPerson, setSelectedPerson] = useState('')
-  const [importFilter, setImportFilter] = useState('Pending')
   const [editor, setEditor] = useState<{ record: RecordFile; isNew: boolean; key: string; pending?: boolean } | null>(null)
   const [today, setToday] = useState(localDate())
   const activeStore = useRef(store)
@@ -209,13 +208,12 @@ export default function App() {
     {rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
     {items.length > 0 && <Button variant="ghost" className="m-2 text-black hover:text-black" onClick={() => { navigate('Tasks'); setStatus('Done') }}>View all closed tasks <ArrowRight/></Button>}
   </Section>
-  const pendingImports = records.filter(r => r.meta.kind === 'candidate' && r.meta.disposition === 'Pending').length
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
 
   if (!connection) return <Login connect={connect}/>
   return <div className={cn('app-shell', editor && 'has-editor')}>
     <aside className="sidebar"><a className="brand" href="#today" onClick={e => { e.preventDefault(); navigate('Today') }}><span className="brand-mark"><Check size={22}/></span><span>Alex Tasks<span className="brand-subtitle">Your working context</span></span></a>
-      <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.inbox.length > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.inbox.length}</Badge>}{name === 'Imports' && pendingImports > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{pendingImports}</Badge>}</Button>)}</nav>
+      <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.inbox.length > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.inbox.length}</Badge>}</Button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
     </aside>
     <div className="workspace"><header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13}/><span>{view}</span></div><div className="topbar-actions"><span className="sync-text">{loading ? 'Refreshing…' : snapshot ? `Read at ${new Date(snapshot.loadedAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}` : 'Not loaded'}</span><Button variant="ghost" size="icon-sm" aria-label="Refresh from GitHub" disabled={loading || saving} onClick={() => void refresh().catch(() => {})}><RefreshCw className={loading ? 'spin' : ''}/></Button></div></header>
@@ -246,19 +244,17 @@ export default function App() {
               <Button variant="ghost" className="m-2 justify-between text-primary" onClick={() => navigate('Inbox')}>Review Inbox <ArrowRight/></Button>
             </Section>
               <Card className="quiet-card gap-3 bg-accent/50 p-5 shadow-none max-[760px]:hidden"><span className="eyebrow mb-0">A useful rhythm</span><h3 className="font-semibold">Clear a little space.</h3><p className="text-xs leading-relaxed text-muted-foreground">Review your Inbox. Pick a few things to focus on. Give waiting items a follow-up date.</p><span className="text-xs text-muted-foreground">Five minutes is a good start.</span></Card>
-              {pendingImports > 0 && <Button variant="ghost" className="h-auto justify-start whitespace-normal p-3 text-left" onClick={() => navigate('Imports')}><ArrowDownToLine/><span className="flex-1"><strong className="block text-xs font-medium">{pendingImports} import candidates</strong><small className="text-[11px] text-muted-foreground">Bring forward only what still matters.</small></span><ArrowRight/></Button>}
             </div></div>
           </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={setSelectedPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : <>
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
               {view === 'Tasks' && <Choice label="Filter by status" className="filter-choice" value={status} onValueChange={setStatus} options={['Active', 'All statuses', ...statuses]}/>}
-              {view === 'Imports' && <Choice label="Filter imports" className="filter-choice" value={importFilter} onValueChange={setImportFilter} options={['Pending', 'Active', 'Reference', 'Ignored', 'All decisions']}/>}
               <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={['All roles', ...roles]}/>
               {view !== 'Teams' && <Choice label="Filter by team" className="filter-choice" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(r => r.meta.kind === 'team').map(r => ({ value: r.meta.id, label: r.meta.title }))]}/>}
             </div>
             {view in kindFor ? <div className="entity-grid">{records.filter(r => r.meta.kind === kindFor[view as keyof typeof kindFor] && matches(r)).map(record => {
               const related = records.filter(r => [...r.meta.people, ...r.meta.teams, ...r.meta.topics].includes(record.meta.id))
               return <Card key={record.meta.id} className="gap-0 overflow-hidden p-0 transition-colors hover:border-primary/40"><Button variant="ghost" className="entity-card h-full flex-col items-start justify-start gap-0 rounded-xl p-6 text-left whitespace-normal" onClick={() => open(record)}><span className={`entity-avatar kind-${record.meta.kind}`}>{record.meta.title.split(' ').map(s => s[0]).slice(0, 2).join('')}</span><h2>{record.meta.title}</h2><p>{record.body.replace(/[#*`]/g, '').slice(0, 140) || 'Add notes and connect the work that belongs here.'}</p><span className="entity-footer">{related.filter(isOpen).length} open tasks · {related.filter(r => r.meta.kind === 'note').length} notes <ArrowRight size={15}/></span></Button></Card>
-            })}<Button variant="outline" className="add-entity h-auto min-h-48 flex-col gap-3 border-dashed bg-transparent text-muted-foreground" onClick={() => capture(kindFor[view as keyof typeof kindFor])}><Plus className="size-6"/><span>New {kindFor[view as keyof typeof kindFor]}</span></Button></div> : view === 'Imports' ? <Card className="import-list gap-0 overflow-hidden py-0">{records.filter(r => r.meta.kind === 'candidate' && (importFilter === 'All decisions' || r.meta.disposition === importFilter) && matches(r)).map(record => <Button variant="ghost" key={record.meta.id} className="import-row h-auto w-full justify-start gap-3 rounded-none border-b px-5 py-4 text-left whitespace-normal last:border-0" onClick={() => open(record)}><span className="issue-number">#{record.meta.source?.number}</span><span className="min-w-0 flex-1"><strong>{record.meta.title}</strong><small>{record.meta.source?.parent ? `Parent #${record.meta.source.parent} · ` : ''}{record.meta.source?.labels.join(' · ') || 'GitHub issue'} · Source {record.meta.source?.state}</small></span><StatusBadge status={record.meta.disposition}/><ChevronRight/></Button>)}{!records.some(r => r.meta.kind === 'candidate' && (importFilter === 'All decisions' || r.meta.disposition === importFilter) && matches(r)) && <div className="empty"><p>No import candidates in this view.</p></div>}</Card> : <Card className="gap-0 overflow-hidden py-0">{rows(records.filter(record => {
+            })}<Button variant="outline" className="add-entity h-auto min-h-48 flex-col gap-3 border-dashed bg-transparent text-muted-foreground" onClick={() => capture(kindFor[view as keyof typeof kindFor])}><Plus className="size-6"/><span>New {kindFor[view as keyof typeof kindFor]}</span></Button></div> : <Card className="gap-0 overflow-hidden py-0">{rows(records.filter(record => {
               if (!matches(record)) return false
               if (view === 'Inbox') return isInbox(record)
               if (view === 'Notes') return record.meta.kind === 'note'

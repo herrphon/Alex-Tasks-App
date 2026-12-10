@@ -22,7 +22,7 @@ try {
   try { previous = jiraSnapshotSchema.parse(JSON.parse(await readFile(resolve(root, jiraSnapshotPath), 'utf8'))) }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('Existing Jira snapshot is invalid; refusing to overwrite it.') }
   const records: RecordFile[] = []
-  for (const folder of ['data/tasks', 'data/imports']) {
+  for (const folder of ['data/tasks']) {
     let files: string[]
     try { files = await readdir(resolve(root, folder)) }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue; throw error }

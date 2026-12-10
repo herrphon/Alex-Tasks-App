@@ -176,7 +176,7 @@ export class GitHubStore implements Store {
       this.verifiedPrivate = true
     }
     if (tree.truncated) throw new Error('The repository tree is too large to load completely. No partial view was loaded.')
-    const entries = tree.tree.filter(item => item.type === 'blob' && /^data\/(tasks|notes|imports|wiki\/(people|teams|topics))\/[^/]+\.md$/.test(item.path))
+    const entries = tree.tree.filter(item => item.type === 'blob' && /^data\/(tasks|notes|wiki\/(people|teams|topics))\/[^/]+\.md$/.test(item.path))
     const jiraConfigEntry = tree.tree.find(item => item.type === 'blob' && item.path === jiraConfigPath)
     const jiraSnapshotEntry = tree.tree.find(item => item.type === 'blob' && item.path === jiraSnapshotPath)
 

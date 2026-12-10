@@ -4,7 +4,7 @@ The owner selected variant B (icon labels) on 2026-12-09 from the status-colours
 
 Task statuses use compact, unboxed icons with visible text: Inbox (violet inbox), Open (green circle), In Progress (blue dashed circle), Waiting (amber clock), and Done (grey checked circle). The editor capsule and mobile status summary share these icons and the same palette.
 
-Import dispositions retain their badges. Status selection, saving and draft handling retain their existing behaviour.
+Status selection, saving and draft handling retain their existing behaviour.
 
 Prototype source: branch `a-alexander-vonrenteln_ADVNTST/prototype-status-colors`, preview `http://127.0.0.1:5178/?variant=B`. The production implementation uses the shared status renderer without prototype controls or variant routes.
 

@@ -9,7 +9,6 @@ Each record is one UTF-8 Markdown file with YAML frontmatter. The parser and val
 | `person` | `data/wiki/people/<id>.md` |
 | `team` | `data/wiki/teams/<id>.md` |
 | `topic` | `data/wiki/topics/<id>.md` |
-| `candidate` | `data/imports/<id>.md` |
 
 ```yaml
 ---
@@ -31,7 +30,6 @@ teams: []
 topics: []
 related: []
 links: []
-disposition: Pending
 ---
 
 Original conversation and useful context go here.
@@ -56,12 +54,11 @@ Conversion verifies the original blob SHA and destination, then updates the bran
 - `due`: actual deadline, independent of follow-up. Today includes overdue deadlines and the next seven days.
 - `responsibility`: `Do`, `Follow up`, or `Observe`. This is the owner's action, not a replacement for an external assignee.
 - `roles`: zero or more of `Architecture`, `People Management`, `Development`.
-- `people`, `teams`, `topics`: stable IDs of context records. `related` links other records, such as original notes or parent/child imports. Links are shown in both directions.
+- `people`, `teams`, `topics`: stable IDs of context records. `related` links other records, such as original notes or related tasks. Links are shown in both directions.
 - `links`: HTTP(S) source URLs. Jira browse links on open tasks select tickets for read-only synchronization. No external writes.
 - `email`: optional person metadata, editable in the person editor. The directory uses its trimmed, lowercased SHA-256 hash to request a Gravatar image. Missing emails, missing images and failed requests fall back to initials. Original notes are never scanned for email addresses.
 - `jira_seen`: map of Jira issue key to last explicitly reviewed snapshot version. Marking a source reviewed never changes personal status, dates or original notes.
-- `disposition` applies to candidates: `Pending`, `Active`, `Reference`, `Ignored`. Only Active candidates behave as tasks. They remain at their original import path, keeping a stable ID.
-- `source` on imported issues records `url`, `number`, `state`, `parent`, `labels`. Source status does not set personal status. Additional source metadata is preserved at the top level.
+- Optional `source` provenance records `url`, `number`, `state`, `parent`, `labels`. Source status does not set personal status. Additional source metadata is preserved at the top level.
 - Unknown top-level metadata is round-tripped for future extensions. Original Markdown is preserved verbatim; append dated outcomes rather than replacing source material with summaries.
 
 ## Derived Jira data

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { JiraConfig, JiraSnapshot } from './jira'
 
 export const statuses = ['Inbox', 'Open', 'In Progress', 'Waiting', 'Done'] as const
-export const kinds = ['task', 'note', 'person', 'team', 'topic', 'candidate'] as const
+export const kinds = ['task', 'note', 'person', 'team', 'topic'] as const
 export const roles = ['Architecture', 'People Management', 'Development'] as const
 export type Kind = typeof kinds[number]
 export type ConvertibleKind = Extract<Kind, 'task' | 'note'>
@@ -36,7 +36,6 @@ export const recordSchema = z.object({
   jira_seen: z.record(z.string(), z.string()).default({}),
   responsibility: z.enum(['Do', 'Follow up', 'Observe']).default('Do'),
   next_action: z.string().default(''),
-  disposition: z.enum(['Pending', 'Active', 'Reference', 'Ignored']).default('Pending'),
   source: z.object({
     url: link, number: z.number().int().positive(), state: z.string(),
     parent: z.number().int().positive().nullable().default(null),
@@ -49,7 +48,7 @@ export type RecordFile = { meta: Meta; body: string; path: string; sha?: string 
 export type Snapshot = { records: RecordFile[]; warnings: string[]; commit: string; loadedAt: string; jiraConfig?: JiraConfig; jira?: JiraSnapshot }
 
 const folders: Record<Kind, string> = {
-  task: 'tasks', note: 'notes', person: 'wiki/people', team: 'wiki/teams', topic: 'wiki/topics', candidate: 'imports',
+  task: 'tasks', note: 'notes', person: 'wiki/people', team: 'wiki/teams', topic: 'wiki/topics',
 }
 
 export function pathFor(meta: Pick<Meta, 'id' | 'kind'>) {
@@ -77,7 +76,7 @@ export function newRecord(kind: Kind = 'task', title = '', body = ''): RecordFil
     created_at: now, updated_at: now, status: 'Inbox' as const, focus: false,
     follow_up: null, due: null, roles: [], people: [], teams: [], topics: [], links: [], related: [],
     jira_seen: {},
-    responsibility: 'Do' as const, next_action: '', disposition: 'Pending' as const,
+    responsibility: 'Do' as const, next_action: '',
   }
   return { meta, body, path: pathFor(meta) }
 }
@@ -102,7 +101,7 @@ export function addDays(value: string, count: number): string {
 }
 
 export function isTask(record: RecordFile) {
-  return record.meta.kind === 'task' || (record.meta.kind === 'candidate' && record.meta.disposition === 'Active')
+  return record.meta.kind === 'task'
 }
 
 export function isOpen(record: RecordFile) {

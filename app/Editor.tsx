@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { ArrowDownToLine, ArrowLeft, ArrowRightLeft, BookOpen, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Star, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, BookOpen, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Star, Users } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
@@ -11,14 +11,14 @@ import { Label } from './components/ui/label'
 import { Toggle } from './components/ui/toggle'
 import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog'
-import { Choice, Field, Notice, StatusBadge } from './components/workspace-ui'
+import { Field, Notice, StatusBadge } from './components/workspace-ui'
 import { JiraPanel } from './components/jira-panel'
 import { jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { MobileRecordStatus, RecordStatusPicker } from './components/record-status-picker'
 import { ResponsibilityPicker } from './components/responsibility-picker'
 
 const recordIcons = {
-  task: LayoutList, note: MessageSquare, person: Users, team: Folder, topic: BookOpen, candidate: ArrowDownToLine,
+  task: LayoutList, note: MessageSquare, person: Users, team: Folder, topic: BookOpen,
 } satisfies Record<Kind, typeof FileText>
 
 export function MarkdownBody({ body }: { body: string }) {
@@ -84,8 +84,8 @@ export default function Editor({ initial, records, repository, branch, save, con
   const draftStored = useRef(dirty)
   const saved = useRef(false)
   const meta = record.meta
-  const hasStatus = ['task', 'note', 'candidate'].includes(meta.kind)
-  const statusLabel = meta.kind === 'note' ? 'Note status' : meta.kind === 'candidate' ? 'Personal import status' : 'Personal task status'
+  const hasStatus = ['task', 'note'].includes(meta.kind)
+  const statusLabel = meta.kind === 'note' ? 'Note status' : 'Personal task status'
   const noteJiraKeys = meta.kind === 'note' ? jiraLinkKeys(record) : []
 
   useEffect(() => {
@@ -181,7 +181,7 @@ export default function Editor({ initial, records, repository, branch, save, con
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Back to workspace</Button>
             {isTask(record) && <Toggle type="button" aria-label="Keep in Focus" title="Keep in Focus" disabled={busy} pressed={meta.focus} onPressedChange={focus => update({ focus })} className="text-primary"><Star fill={meta.focus ? 'currentColor' : 'none'}/></Toggle>}
           </div>
-          <h1 id={headingId} ref={heading} tabIndex={-1} className="eyebrow">{meta.kind === 'candidate' ? 'Import candidate' : meta.kind} / Working document<span className="sr-only"> — {initial.meta.title || `New ${meta.kind}`}</span></h1>
+          <h1 id={headingId} ref={heading} tabIndex={-1} className="eyebrow">{meta.kind} / Working document<span className="sr-only"> — {initial.meta.title || `New ${meta.kind}`}</span></h1>
           {dirty && !isNew && <Notice className="mb-0">Unsaved draft restored or in progress. Save to update GitHub.</Notice>}
           {storageError && <Notice className="mb-0">Device storage is unavailable. Keep this window open until your draft is saved.</Notice>}
           {(error || conflict || changedRemotely) && <div ref={errorNotice}>
@@ -219,13 +219,7 @@ export default function Editor({ initial, records, repository, branch, save, con
           <aside className="document-properties" aria-label="Record properties">
            {meta.kind === 'person' && <div><Field label="Email"><Input type="email" value={typeof meta.email === 'string' ? meta.email : ''} onChange={event => update({ email: event.target.value })} placeholder="person@example.com"/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">Used for a Gravatar photo when available; otherwise initials are shown.</p></div>}
           {hasStatus && <RecordStatusPicker label={statusLabel} id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
-          {meta.kind === 'candidate' && <>
-            <Field label="Import decision"><Choice label="Import decision" value={meta.disposition} onValueChange={value => update({ disposition: value as Meta['disposition'], ...(value === 'Active' && meta.disposition !== 'Active' ? { status: 'Open' } : {}) })} options={[
-              { value: 'Pending', label: 'Pending — decide later' }, { value: 'Active', label: 'Active — track as a task' }, { value: 'Reference', label: 'Reference — keep for context' }, { value: 'Ignored', label: 'Ignored — leave out of active work' },
-            ]}/></Field>
-            {meta.source && <p className="source-line">Source #{meta.source.number} · {meta.source.state}{meta.source.parent ? ` · Parent #${meta.source.parent}` : ''} · <a href={meta.source.url} target="_blank" rel="noreferrer">Open GitHub issue <ExternalLink size={12}/></a></p>}
-          </>}
-          {(isTask(record) || meta.kind === 'candidate') && <>
+          {isTask(record) && <>
             <ResponsibilityPicker value={meta.responsibility} onChange={responsibility => update({ responsibility })} disabled={busy}/>
             <div className="document-property-fields">
               <div><Field label="Follow-up"><Input type="date" value={meta.follow_up ?? ''} onChange={e => update({ follow_up: e.target.value || null })}/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">When to revisit</p></div>

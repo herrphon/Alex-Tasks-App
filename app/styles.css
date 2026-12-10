@@ -83,9 +83,6 @@
   .people-note-entry:last-child { border-bottom: 0; }
   .people-note-entry .markdown { font-size: 13px; }
   .people-empty { padding: 25px 0; font-size: 13px; color: var(--muted-foreground); }
-  .import-row strong { font-size: 13px; font-weight: 500; }
-  .import-row small { display: block; color: var(--muted-foreground); font-weight: 400; font-size: 11px; margin-top: 5px; }
-  .issue-number { font-size: 11px; color: var(--muted-foreground); width: 28px; }
   .loading-state { min-height: 250px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; color: var(--muted-foreground); }
   .spin { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -144,7 +141,7 @@
   .markdown code { background: var(--muted); font-size: 12px; padding: 1px 3px; border-radius: 3px; }
   .markdown table { display: block; overflow-x: auto; border-collapse: collapse; }
   .markdown td, .markdown th { border: 1px solid var(--border); padding: 5px 10px; }
-  .source-line, .file-path { font-size: 11px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+  .file-path { font-size: 11px; color: var(--muted-foreground); overflow-wrap: anywhere; }
   .agent-details { border-top: 1px solid var(--border); padding-top: 16px; }
   .agent-details summary { font-size: 13px; color: var(--primary); cursor: pointer; margin-bottom: 14px; }
   .conflict { padding: 16px; background: #faf4e4; border: 1px solid #e4d8b6; border-radius: var(--radius); font-size: 12px; }

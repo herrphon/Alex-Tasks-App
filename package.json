@@ -9,7 +9,6 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "validate-data": "tsx scripts/validate-data.ts",
-    "import-issues": "tsx scripts/import-issues.ts",
     "sync:jira": "tsx scripts/jira-sync.ts"
   },
   "dependencies": {

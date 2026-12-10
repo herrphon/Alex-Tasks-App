@@ -42,13 +42,12 @@ describe('explicit Jira selection', () => {
     record.meta.status = 'Done'
     expect(jiraKeys(record, config)).toEqual([])
   })
-  it('excludes notes and pending imports; active candidates are eligible', () => {
+  it('selects tasks and excludes notes and context records', () => {
     const record = task()
-    record.meta.kind = 'candidate'
-    expect(jiraKeys(record, config)).toEqual([])
-    record.meta.disposition = 'Active'
     expect(jiraKeys(record, config)).toEqual(['DEMO-1'])
     record.meta.kind = 'note'
+    expect(jiraKeys(record, config)).toEqual([])
+    record.meta.kind = 'topic'
     expect(jiraKeys(record, config)).toEqual([])
   })
 })
