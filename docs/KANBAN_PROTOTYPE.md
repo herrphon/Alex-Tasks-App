@@ -2,7 +2,7 @@
 
 **Question:** Which board best supports personal tasks across Architecture, People Management and Development?
 
-Round two keeps the owner's preferred **B (Swimlanes)** and **D (Compact matrix)**. Kanban is its own menu entry directly below Inbox, at `#kanban`; Tasks remains the task list. Both layouts offer the same grouping selector. The board copies task records into memory; its interactions never call a store mutation.
+The owner's preferred **B (Swimlanes)** and **D (Compact matrix)** now share one Kanban page with a native view toggle at the top. Kanban is its own menu entry directly below Inbox, at `#kanban`; Tasks remains the task list. Both views share grouping, filters and in-memory task edits. The board copies task records into memory; its interactions never call a store mutation.
 
 ## Run
 
@@ -12,7 +12,7 @@ After the standard `npm ci` setup:
 npm run prototype:kanban
 ```
 
-Open [B · Swimlanes](http://127.0.0.1:5189/?demo=kanban&prototype=kanban&variant=B&group=roles#kanban) or [D · Compact matrix](http://127.0.0.1:5189/?demo=kanban&prototype=kanban&variant=D&group=roles#kanban).
+Open the [Kanban page](http://127.0.0.1:5189/?demo=kanban&prototype=kanban&layout=swimlanes&group=roles#kanban), then choose **Swimlanes** or **Compact matrix** at the top.
 
 The preview uses synthetic tasks and context records, including multi-role, multi-team, multi-person and multi-topic examples. To explore records from your connected workspace, omit `demo=kanban` and connect normally. The board still only changes an in-memory copy. Leaving Kanban resets its task edits on return. Reloading resets edits too.
 
@@ -23,7 +23,7 @@ The preview uses synthetic tasks and context records, including multi-role, mult
 | B | Swimlanes | Do selectable context × status swimlanes make workload balance easier? |
 | D | Compact matrix | Are grouped task rows with clickable status cells easier to scan? |
 
-Use the floating bottom switcher or Left/Right arrows. The `variant` and `group` search parameters persist across reloads; edits do not. Arrow keys keep their normal behavior in editors and selection controls. Earlier A/C/E experiments remain in the study source/history but are no longer in the comparison switcher. Unknown variant values fall back to B.
+Use the **Swimlanes / Compact matrix** tabs above the filters. The page title stays Kanban. The floating prototype switcher is replaced by this native control. Left/Right arrows switch views when the tabs have focus; they keep their normal behavior elsewhere. The `layout=swimlanes|matrix` and `group` search parameters persist across reloads; task edits do not. Existing `variant=B|D` links still work, and switching views updates them to the new `layout` parameter. Earlier A/C/E experiments remain in the study source/history. Unknown layouts fall back to Swimlanes.
 
 Try searching, role/team filters, starring, adding a task, card details, status cells (D), and drag/drop (B). On touch or keyboard, use card details or matrix cells to change status. Both layouts keep follow-ups and actual deadlines separate.
 
@@ -35,9 +35,9 @@ Try searching, role/team filters, starring, adding a task, card details, status 
 
 - Primary source branch: `a-alexander-vonrenteln_ADVNTST/prototype-kanban-five` in Alex-Tasks-App.
 - Entry point: `app/components/kanban-prototype.tsx`.
-- Shared switcher: `app/components/prototype-switcher.tsx`.
+- Current view control: the existing shadcn/Radix Tabs primitive. Historical study switcher: `app/components/prototype-switcher.tsx`.
 - Synthetic density fixtures: `app/components/kanban-prototype-fixtures.ts`.
-- Owner feedback: **keep B and D and iterate on both**, add Kanban below Inbox, and make swimlane grouping selectable. Round two implements that feedback; the final layout choice is still open.
+- Owner decision: **keep both layouts together on one page with a view switcher**. The combined Kanban page implements that decision along with selectable grouping and its own menu entry below Inbox. This remains a development preview pending production implementation.
 - No implementation issue was supplied; this document is the context pointer for the study.
 
 The components and fixtures are dynamically imported behind `import.meta.env.DEV`; production excludes them. Layout rules are scoped in `app/styles.css` and exist only on this throwaway branch. Once a design wins, record the verdict and branch on the implementation issue, implement the validated design properly, and leave this study off main.
@@ -58,3 +58,8 @@ The components and fixtures are dynamically imported behind `import.meta.env.DEV
 - Exercised the grouping dropdown, B/D switching, matrix status changes and Tasks ↔ Kanban navigation. Confirmed Kanban follows Inbox and Tasks renders the regular list.
 - Visually reviewed both desktop layouts and mobile swimlanes. At 390 × 844, both layouts keep document width at 390px and scroll their boards internally. No browser console errors observed.
 - Fetched current `origin/main`; its new quick-connection editor change is independent of this iteration's files. The study remains on its original throwaway branch.
+
+## Unified page verification — 2026-12-11
+
+- `npm test`: 89 tests passed. `npm run build`: TypeScript and production build passed.
+- Orca browser: verified native tab clicks and keyboard arrow switching. Search, grouping and an edited task's focus state survived a view switch. The page retains its Kanban heading and the floating prototype switcher is absent.

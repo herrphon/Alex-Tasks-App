@@ -1,21 +1,16 @@
 // THROWAWAY: Which board best supports personal work across roles?
-// Round two: keep B and D on #kanban, with selectable grouping via ?group=.
+// One Kanban page with Swimlanes / Compact matrix tabs and shared grouping.
 import { Fragment, useEffect, useState, type DragEvent } from 'react'
-import { ArrowDown, ArrowRight, Check, Clock3, Code2, Columns3, Flag, Layers3, Plus, RotateCcw, Search, Star, Target, Users } from 'lucide-react'
+import { ArrowDown, ArrowRight, Check, Clock3, Code2, Columns3, Flag, Layers3, Plus, RotateCcw, Search, Star, Table2, Target, Users } from 'lucide-react'
 import { addDays, isTask, newRecord, roles, statuses, type Meta, type RecordFile, type Status } from '../model'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { Card } from './ui/card'
 import { Input } from './ui/input'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { Choice, Field, StatusBadge } from './workspace-ui'
 import { TaskStatusIcon } from './task-status-icon'
-import { PrototypeSwitcher, type PrototypeVariant } from './prototype-switcher'
-
-const variants: PrototypeVariant[] = [
-  { key: 'B', name: 'Swimlanes', question: 'Choose a perspective, then follow the work across statuses.' },
-  { key: 'D', name: 'Compact matrix', question: 'Can a denser, keyboard-friendly overview beat a wall of cards?' },
-]
 const hints: Record<Status, string> = { Inbox: 'Make sense of it', Open: 'Ready for a next step', 'In Progress': 'Actively moving', Waiting: 'An answer from elsewhere', Done: 'Closed by you' }
 const groupOptions = [
   { value: 'roles', label: 'Role' }, { value: 'teams', label: 'Team' },
@@ -24,7 +19,11 @@ const groupOptions = [
 ] as const
 type Grouping = typeof groupOptions[number]['value']
 const readGrouping = (): Grouping => groupOptions.find(option => option.value === new URLSearchParams(location.search).get('group'))?.value ?? 'roles'
-const readVariant = () => new URLSearchParams(location.search).get('variant') === 'D' ? 'D' : 'B'
+const readVariant = () => {
+  const params = new URLSearchParams(location.search)
+  if (params.has('layout')) return params.get('layout') === 'matrix' ? 'D' : 'B'
+  return params.get('variant') === 'D' ? 'D' : 'B'
+}
 type TaskGroup = { id: string; label: string; tasks: RecordFile[] }
 type BoardProps = {
   tasks: RecordFile[]; all: RecordFile[]; today: string
@@ -143,11 +142,11 @@ export default function KanbanPrototype({ records, today, synthetic }: { records
   const [adding, setAdding] = useState<Status | null>(null)
   const [title, setTitle] = useState('')
   const [message, setMessage] = useState('Ready to explore. Changes stay in this preview.')
-  const currentVariant = variants.find(item => item.key === variant) ?? variants[0]
   const chooseVariant = (key: string) => {
     setVariant(key)
     const url = new URL(location.href)
-    url.searchParams.set('variant', key)
+    url.searchParams.set('layout', key === 'D' ? 'matrix' : 'swimlanes')
+    url.searchParams.delete('variant')
     history.replaceState(history.state, '', url)
   }
   const chooseGrouping = (value: string) => {
@@ -175,18 +174,18 @@ export default function KanbanPrototype({ records, today, synthetic }: { records
   })
   const selectedRecord = tasks.find(record => record.meta.id === selected)
   const board: BoardProps = { tasks: filtered, all: records, today, grouping, groups: taskGroups(filtered, records, grouping), open: record => setSelected(record.meta.id), change, add: status => { setTitle(''); setAdding(status) } }
-  const Variant = currentVariant.key === 'D' ? VariantD : VariantB
-  return <div className="kanban-prototype" data-variant={currentVariant.key}>
-    <div className="kb-heading"><div><span className="eyebrow">Workspace / Kanban</span><h1>{currentVariant.name}<span className="text-muted-foreground">.</span></h1><p className="text-muted-foreground">{currentVariant.question}</p></div><Button onClick={() => board.add('Inbox')}><Plus/>New task</Button></div>
+  return <Tabs value={variant} onValueChange={chooseVariant} className="kanban-prototype block" data-variant={variant}>
+    <div className="kb-heading"><div><span className="eyebrow">Your work, two perspectives</span><h1>Kanban<span className="text-muted-foreground">.</span></h1><p className="text-muted-foreground">Follow the flow in swimlanes or scan the details in a compact matrix.</p></div><Button onClick={() => board.add('Inbox')}><Plus/>New task</Button></div>
     <div className="kb-preview-line text-muted-foreground"><span className="kb-preview-dot bg-amber-500"/><span>Design study · {synthetic ? 'synthetic tasks' : 'in-memory copy of connected tasks'} · no saves</span><Button size="sm" variant="ghost" className="ml-auto h-7 text-xs text-muted-foreground" onClick={() => { setTasks(structuredClone(records.filter(isTask))); setMessage('Reset to the loaded tasks.'); setSelected('') }}><RotateCcw size={12}/>Reset</Button></div>
+    <div className="kb-view-controls"><TabsList aria-label="Kanban view" className="kb-view-tabs"><TabsTrigger value="B"><Columns3/>Swimlanes</TabsTrigger><TabsTrigger value="D"><Table2/>Compact matrix</TabsTrigger></TabsList><div className="kb-group-control"><span className="kb-group-label"><Layers3 size={15}/>Group by</span><Choice label="Group tasks by" value={grouping} onValueChange={chooseGrouping} options={groupOptions} className="kb-group-choice"/></div></div>
     <div className="kb-toolbar"><div className="relative min-w-40 flex-1 max-[760px]:basis-full"><Search size={15} className="absolute top-3 left-3 text-muted-foreground"/><Input className="bg-card pl-9" aria-label="Search board" placeholder="Find a task or next action…" value={query} onChange={event => setQuery(event.target.value)}/></div><Choice label="Board role" value={role} onValueChange={setRole} options={['All roles', ...roles]} className="kb-filter"/><Choice label="Board team" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(r => r.meta.kind === 'team').map(r => ({ value: r.meta.id, label: r.meta.title }))]} className="kb-filter"/><Button variant={focusOnly ? 'secondary' : 'outline'} aria-pressed={focusOnly} onClick={() => setFocusOnly(!focusOnly)}><Star size={14}/>Focus</Button></div>
-    <div className="kb-grouping"><span className="kb-group-label"><Layers3 size={15}/>Group by</span><Choice label="Group swimlanes by" value={grouping} onValueChange={chooseGrouping} options={groupOptions} className="kb-group-choice"/><p className="text-muted-foreground">{groupingHint(grouping)}</p></div>
+    <p className="kb-grouping-hint text-muted-foreground">{groupingHint(grouping)}</p>
     <div className="kb-overview text-muted-foreground"><span><strong className="text-foreground">{filtered.length}</strong> tasks in view</span><span><strong className="text-foreground">{filtered.filter(r => r.meta.status === 'In Progress').length}</strong> in progress</span><span><strong className="text-foreground">{filtered.filter(r => r.meta.status !== 'Done' && r.meta.focus).length}</strong> in focus</span><span className="kb-overview-note">Roles and teams stay separate.</span></div>
     {!filtered.length && <div className="kb-no-results bg-card"><Search size={22}/><h2>No tasks match these filters.</h2><Button variant="outline" onClick={() => { setQuery(''); setRole('All roles'); setTeam('All teams'); setFocusOnly(false) }}>Clear filters</Button></div>}
-    {!!filtered.length && <Variant {...board}/>}
-    <div className="kb-state-line"><span role="status" className="text-muted-foreground">{message}</span><details className="kb-state"><summary>Inspect prototype state</summary><pre>{JSON.stringify({ variant: currentVariant.key, grouping, groups: board.groups.map(group => ({ id: group.id, label: group.label, taskIds: group.tasks.map(record => record.meta.id) })), today, filters: { query, role, team, focusOnly }, visibleIds: filtered.map(r => r.meta.id), tasks }, null, 2)}</pre></details></div>
-    <PrototypeSwitcher variants={variants} current={currentVariant.key} onChange={chooseVariant}/>
+    <TabsContent value="B">{!!filtered.length && <VariantB {...board}/>}</TabsContent>
+    <TabsContent value="D">{!!filtered.length && <VariantD {...board}/>}</TabsContent>
+    <div className="kb-state-line"><span role="status" className="text-muted-foreground">{message}</span><details className="kb-state"><summary>Inspect prototype state</summary><pre>{JSON.stringify({ variant, layout: variant === 'D' ? 'matrix' : 'swimlanes', grouping, groups: board.groups.map(group => ({ id: group.id, label: group.label, taskIds: group.tasks.map(record => record.meta.id) })), today, filters: { query, role, team, focusOnly }, visibleIds: filtered.map(r => r.meta.id), tasks }, null, 2)}</pre></details></div>
     <Dialog open={!!selectedRecord} onOpenChange={open => { if (!open) setSelected('') }}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle className="pr-6 leading-snug">{selectedRecord?.meta.title}</DialogTitle><DialogDescription>Task details · every change stays in this preview.</DialogDescription></DialogHeader>{selectedRecord && <><div className="kb-detail-grid"><Field label="Personal status"><Choice label="Personal status" value={selectedRecord.meta.status} onValueChange={status => change(selected, { status: status as Status })} options={statuses}/></Field><Field label="Responsibility"><Choice label="Responsibility" value={selectedRecord.meta.responsibility} onValueChange={responsibility => change(selected, { responsibility: responsibility as Meta['responsibility'] })} options={['Do', 'Follow up', 'Observe']}/></Field><Field label="Follow-up reminder"><Input type="date" value={selectedRecord.meta.follow_up || ''} onChange={event => change(selected, { follow_up: event.target.value || null })}/></Field><Field label="Actual deadline"><Input type="date" value={selectedRecord.meta.due || ''} onChange={event => change(selected, { due: event.target.value || null })}/></Field></div><Field label="Next action"><Input value={selectedRecord.meta.next_action} onChange={event => change(selected, { next_action: event.target.value })}/></Field><Button variant="outline" aria-pressed={selectedRecord.meta.focus} onClick={() => change(selected, { focus: !selectedRecord.meta.focus })}><Star fill={selectedRecord.meta.focus ? 'currentColor' : 'none'}/>{selectedRecord.meta.focus ? 'Remove from focus' : 'Add to focus'}</Button><div className="text-xs leading-relaxed text-muted-foreground">Role: {selectedRecord.meta.roles.join(' · ') || 'Unassigned'}<br/>Team: {contextNames(selectedRecord, records)}</div><p className="whitespace-pre-wrap text-sm text-muted-foreground">{selectedRecord.body}</p><Button onClick={() => setSelected('')}><Check/>Done exploring</Button></>}</DialogContent></Dialog>
     <Dialog open={adding !== null} onOpenChange={open => { if (!open) setAdding(null) }}><DialogContent><DialogHeader><DialogTitle>Add a preview task</DialogTitle><DialogDescription>Starts in {adding}. This task only exists in memory.</DialogDescription></DialogHeader><form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!title.trim() || !adding) return; const record = newRecord('task', title.trim()); record.meta.status = adding; setTasks(previous => [...previous, record]); setAdding(null); setMessage('Added a preview task · in memory only') }}><Field label="Title"><Input required maxLength={300} value={title} onChange={event => setTitle(event.target.value)} placeholder="What is the next thing to do?"/></Field><Button type="submit"><Plus/>Add to {adding}</Button></form></DialogContent></Dialog>
-  </div>
+  </Tabs>
 }
