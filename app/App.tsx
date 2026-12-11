@@ -68,6 +68,11 @@ function dateLabel(value: string, today: string) {
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(`${value}T12:00:00`))
 }
 
+function TaskDates({ meta, today }: { meta: RecordFile['meta']; today: string }) {
+  return <>{meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
+    {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}</>
+}
+
 function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, statusFirst = false }: {
   record: RecordFile; all: RecordFile[]; today: string; open: (r: RecordFile) => void;
   update: (r: RecordFile, patch: Partial<RecordFile['meta']>) => void; busy: boolean
@@ -85,8 +90,7 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, sta
     <div className="task-content"><div className="task-heading">
       <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent" onClick={() => open(record)}><span className="task-title">{meta.title}</span></Button>
       <div className="row-labels"><StatusBadge status={meta.status}/>
-        {meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
-        {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
+        <TaskDates meta={meta} today={today}/>
         {jiraUpdate && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
         {noteWithJira && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
       </div>
@@ -120,7 +124,7 @@ export default function App() {
   const revision = useRef(0)
   const writeInFlight = useRef(false)
   const records = snapshot?.records ?? []
-  const sections = useMemo(() => todaySections(records, today), [records, today])
+  const sections = useMemo(() => todaySections(records, today, record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira)), [records, today, snapshot?.jiraConfig, snapshot?.jira])
   const closed = useMemo(() => closedTasks(records), [records])
 
   useEffect(() => {
@@ -214,7 +218,6 @@ export default function App() {
       && (team === 'All teams' || meta.teams.includes(team))
   }
   const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
-  const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
   const navigate = (next: View, status = 'Active') => { navigateLocation(next, status); setTopicState(initialTopicLibraryState) }
   const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
     {rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
@@ -225,7 +228,7 @@ export default function App() {
   if (!connection) return <Login connect={connect}/>
   return <div className={cn('app-shell', editor && 'has-editor')}>
     <aside className="sidebar"><a className="brand" href="#today" onClick={e => { e.preventDefault(); navigate('Today') }}><span className="brand-mark"><Check size={22}/></span><span>Alex Tasks<span className="brand-subtitle">Your working context</span></span></a>
-      <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.inbox.length > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.inbox.length}</Badge>}</Button>)}</nav>
+      <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.totals.inbox > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.totals.inbox}</Badge>}</Button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
     </aside>
     <div className="workspace"><header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13}/><span>{view}</span></div><div className="topbar-actions"><span role="status" aria-live="polite" aria-atomic="true">
@@ -244,17 +247,17 @@ export default function App() {
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
           {view === 'Today' ? <>
-            <div className="daily-overview"><div><span className="overview-number">{sections.focus.length}</span><span>in focus</span></div><div><span className="overview-number">{sections.followUps.length}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => navigate('Tasks', 'Waiting')}>waiting on others <ArrowRight/></Button></div>{snapshot.jiraConfig ? <JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/> : <p>One next step at a time.</p>}</div>
+            <div className="daily-overview"><div><span className="overview-number">{sections.totals.focus}</span><span>in focus</span></div><div><span className="overview-number">{sections.totals.followUps}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => navigate('Tasks', 'Waiting')}>waiting on others <ArrowRight/></Button></div>{snapshot.jiraConfig ? <JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/> : <p>One next step at a time.</p>}</div>
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
-              <Section title="Follow-ups" icon={<Clock3 size={18}/>} count={sections.followUps.length} hint="Today & overdue">{rows(sections.followUps, 'No follow-ups due. Your waiting items can rest here until it is time.')}</Section>
-              {jiraUpdates.length > 0 && <Section title="Jira Updates" icon={<RefreshCw size={18}/>} count={jiraUpdates.length} hint="Review your next step">{rows(jiraUpdates, '')}</Section>}
-              <Section title="Due Soon" icon={<CircleCheck size={18}/>} count={sections.dueSoon.length} hint="Next 7 days & overdue">{rows(sections.dueSoon, 'No deadlines approaching in the next seven days.')}</Section>
+              {sections.followUps.length > 0 && <Section title="Follow-ups" icon={<Clock3 size={18}/>} count={sections.followUps.length} hint="Today & overdue">{rows(sections.followUps, '')}</Section>}
+              {sections.dueSoon.length > 0 && <Section title="Due Soon" icon={<CircleCheck size={18}/>} count={sections.dueSoon.length} hint="Next 7 days & overdue">{rows(sections.dueSoon, '')}</Section>}
+              {sections.jiraUpdates.length > 0 && <Section title="Jira Updates" icon={<RefreshCw size={18}/>} count={sections.jiraUpdates.length} hint="Review your next step">{rows(sections.jiraUpdates, '')}</Section>}
               {recentlyClosed(closed)}
             </div><div className="today-secondary"><Section title="Inbox" icon={<Inbox size={18}/>} count={sections.inbox.length}>
               <p className="px-5 pt-4 pb-2 text-xs text-muted-foreground">A landing place, not another to-do list.</p>
-              {sections.inbox.slice(0, 5).map(record => <Button variant="ghost" className="inbox-item h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left whitespace-normal" key={record.meta.id} onClick={() => open(record)}><span className="inbox-dot"/><span className="min-w-0 flex-1"><strong className="block text-xs font-medium">{record.meta.title}</strong><small className="mt-1 block text-[11px] text-muted-foreground">{record.meta.kind === 'note' ? 'Note' : 'Task'} · {dateLabel(record.meta.created_at.slice(0, 10), today)}</small></span><ChevronRight/></Button>)}
-              {!sections.inbox.length && <div className="empty"><p>All caught up. Capture something whenever it comes to mind.</p></div>}
+              {sections.inbox.slice(0, 5).map(record => <Button variant="ghost" className="inbox-item h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left whitespace-normal" key={record.meta.id} onClick={() => open(record)}><span className="inbox-dot"/><span className="min-w-0 flex-1"><strong className="block text-xs font-medium">{record.meta.title}</strong><small className="mt-1 block text-[11px] text-muted-foreground">{record.meta.kind === 'note' ? 'Note' : 'Task'} · {dateLabel(record.meta.created_at.slice(0, 10), today)}</small>{isTask(record) && (record.meta.follow_up || record.meta.due) && <span className="mt-1 flex flex-wrap gap-1.5"><TaskDates meta={record.meta} today={today}/></span>}</span><ChevronRight/></Button>)}
+              {!sections.inbox.length && <div className="empty"><p>{sections.totals.inbox ? 'Your Inbox tasks are shown above. Review Inbox to see them all.' : 'All caught up. Capture something whenever it comes to mind.'}</p></div>}
               <Button variant="ghost" className="m-2 justify-between text-primary" onClick={() => navigate('Inbox')}>Review Inbox <ArrowRight/></Button>
             </Section>
               <Card className="quiet-card gap-3 bg-accent/50 p-5 shadow-none max-[760px]:hidden"><span className="eyebrow mb-0">A useful rhythm</span><h3 className="font-semibold">Clear a little space.</h3><p className="text-xs leading-relaxed text-muted-foreground">Review your Inbox. Pick a few things to focus on. Give waiting items a follow-up date.</p><span className="text-xs text-muted-foreground">Five minutes is a good start.</span></Card>

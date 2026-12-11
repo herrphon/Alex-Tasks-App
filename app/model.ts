@@ -119,15 +119,31 @@ export function closedTasks(records: RecordFile[]) {
     .sort((a, b) => b.meta.updated_at.localeCompare(a.meta.updated_at))
 }
 
-export function todaySections(records: RecordFile[], today = localDate()) {
+/** Assign each record once, in priority order, while retaining full workload totals. */
+export function todaySections(records: RecordFile[], today = localDate(), hasUpdate: (record: RecordFile) => boolean = () => false) {
   const open = records.filter(isOpen)
   const byDate = (field: 'follow_up' | 'due') => (a: RecordFile, b: RecordFile) =>
     (a.meta[field] ?? '').localeCompare(b.meta[field] ?? '')
-  return {
+  const candidates = {
     focus: open.filter(r => r.meta.focus),
     followUps: open.filter(r => r.meta.follow_up && r.meta.follow_up <= today).sort(byDate('follow_up')),
     dueSoon: open.filter(r => r.meta.due && r.meta.due <= addDays(today, 7)).sort(byDate('due')),
+    jiraUpdates: open.filter(hasUpdate),
     inbox: records.filter(isInbox).sort((a, b) => b.meta.created_at.localeCompare(a.meta.created_at)),
+  }
+  const placed = new Set<string>()
+  const claim = (items: RecordFile[]) => items.filter(record => {
+    if (placed.has(record.meta.id)) return false
+    placed.add(record.meta.id)
+    return true
+  })
+  return {
+    focus: claim(candidates.focus),
+    followUps: claim(candidates.followUps),
+    dueSoon: claim(candidates.dueSoon),
+    jiraUpdates: claim(candidates.jiraUpdates),
+    inbox: claim(candidates.inbox),
+    totals: { focus: candidates.focus.length, followUps: candidates.followUps.length, inbox: candidates.inbox.length },
   }
 }
 

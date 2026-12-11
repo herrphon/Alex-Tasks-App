@@ -80,6 +80,57 @@ describe('task and note conversion', () => {
 })
 
 describe('daily attention', () => {
+  it('places overlapping tasks once by priority and keeps complete workload totals', () => {
+    const focus = newRecord('task', 'Focus'); focus.meta.focus = true
+    const followUp = newRecord('task', 'Follow-up')
+    for (const record of [focus, followUp]) record.meta.follow_up = '2026-12-01'
+    const due = newRecord('task', 'Deadline')
+    for (const record of [focus, followUp, due]) record.meta.due = '2026-12-12'
+    const jira = newRecord('task', 'Source update')
+    const inbox = newRecord('task', 'Unsorted')
+    const note = newRecord('note', 'Original note')
+    const records = [focus, followUp, due, jira, inbox, note]
+    const original = structuredClone(records)
+    const updatedIds = new Set([focus, followUp, due, jira].map(r => r.meta.id))
+    const result = todaySections(records, '2026-12-05', r => updatedIds.has(r.meta.id))
+    expect(result.focus).toEqual([focus])
+    expect(result.followUps).toEqual([followUp])
+    expect(result.dueSoon).toEqual([due])
+    expect(result.jiraUpdates).toEqual([jira])
+    expect(result.inbox).toEqual([inbox, note])
+    expect(result.totals).toEqual({ focus: 1, followUps: 2, inbox: 6 })
+    expect(records).toEqual(original)
+  })
+  it('uses stable IDs, retaining distinct tasks that share a title and Jira ticket', () => {
+    const first = newRecord('task', 'Shared title')
+    const second = newRecord('task', 'Shared title')
+    for (const record of [first, second]) {
+      record.meta.links = ['https://jira.example.test/browse/DEMO-1']
+      record.meta.focus = true
+    }
+    const result = todaySections([first, second, structuredClone(first)], '2026-12-05', () => true)
+    expect(result.focus).toEqual([first, second])
+    expect(result.jiraUpdates).toEqual([])
+    expect(result.inbox).toEqual([])
+  })
+  it('preserves date ordering and fills the Inbox preview after removing higher-priority tasks', () => {
+    const focused = newRecord('task', 'New capture in focus')
+    focused.meta.focus = true; focused.meta.created_at = '2026-12-05T12:00:00.000Z'
+    const remaining = Array.from({ length: 6 }, (_, index) => {
+      const record = newRecord(index % 2 ? 'note' : 'task', `Capture ${index}`)
+      record.meta.created_at = `2026-12-0${index + 1}T10:00:00.000Z`
+      return record
+    })
+    const earlier = newRecord('task', 'Earlier follow-up'); earlier.meta.follow_up = '2026-12-01'
+    const later = newRecord('task', 'Later follow-up'); later.meta.follow_up = '2026-12-04'
+    const dueEarlier = newRecord('task', 'Overdue'); dueEarlier.meta.due = '2026-12-02'
+    const dueLater = newRecord('task', 'Due soon'); dueLater.meta.due = '2026-12-12'
+    const result = todaySections([focused, later, dueLater, ...remaining, earlier, dueEarlier], '2026-12-05')
+    expect(result.followUps).toEqual([earlier, later])
+    expect(result.dueSoon).toEqual([dueEarlier, dueLater])
+    expect(result.inbox.slice(0, 5)).toEqual([...remaining].reverse().slice(0, 5))
+    expect(result.inbox).toHaveLength(6)
+  })
   it('keeps closed personal tasks discoverable, newest update first, until reopened', () => {
     const older = newRecord('task', 'Previously completed')
     older.meta.status = 'Done'; older.meta.updated_at = '2026-12-01T10:00:00.000Z'

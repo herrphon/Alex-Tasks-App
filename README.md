@@ -24,7 +24,7 @@ Free-text search, unsaved captures/edits, scroll positions and temporary UI stat
 
 ## First version
 
-- `Today`: Focus, Follow-ups, Due Soon, Inbox.
+- `Today`: each task appears once, in priority order: Focus → Follow-ups → Due Soon → Jira Updates → Inbox. Its dates and unread Jira badge stay on the winning card. Section counts reflect assigned items; overview totals include all qualifying tasks. Empty Follow-ups, Due Soon and Jira Updates sections are hidden. Inbox previews up to five remaining items; Recently closed lists the latest completed tasks.
 - `Tasks`, `Notes`, `People`, `Teams`, and `Topics`.
 - `Topics`: a [Library view](docs/TOPICS_LIBRARY.md) with persistent pins, searchable description cards, role/team filters, and focused Overview / Tasks / Notes pages. Create linked work or edit context without losing your place.
 - `People`: searchable, collapsible team directory with person context, topics, conversation notes, and linked open tasks. Add a note directly to a person or edit their context through the document editor. An optional Email field enables Gravatar photos with initials as a fallback; image requests send only the normalized email's SHA-256 hash to Gravatar, without a referrer.

@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { webcrypto } from 'node:crypto'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { demoStore } from './demo'
+import { addDays, localDate, newRecord, type RecordFile, type Snapshot } from './model'
+
+const store = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }))
+vi.mock('./github', async importOriginal => ({
+  ...await importOriginal<typeof import('./github')>(),
+  readConnection: () => ({ repository: 'example/workspace', branch: 'main', token: '', remember: false }),
+  GitHubStore: class { load = store.load; save = store.save },
+}))
+
+let root: Root
+let container: HTMLDivElement
+let snapshot: Snapshot
+const today = localDate()
+
+beforeEach(async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  window.history.replaceState(null, '', '/#today')
+  container = document.createElement('div')
+  root = createRoot(container)
+  snapshot = await demoStore().load()
+  store.load.mockImplementation(async () => snapshot)
+  store.save.mockImplementation(async (record: RecordFile) => record)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function section(title: string) {
+  return [...container.querySelectorAll('[role="region"]')].find(region => region.querySelector('h2')?.textContent === title)
+}
+
+function updatedTask(title: string) {
+  const task = newRecord('task', title)
+  task.meta.links = ['https://jira.example.test/browse/DEMO-1']
+  return task
+}
+
+async function render(records: RecordFile[]) {
+  snapshot.records = records
+  await act(async () => root.render(<App/>))
+}
+
+describe('Today presentation', () => {
+  it('renders each task once with its signals, separate counts, and a filled Inbox preview', async () => {
+    const focus = updatedTask('Focused overlap')
+    focus.meta.focus = true; focus.meta.follow_up = addDays(today, -2); focus.meta.due = addDays(today, -1)
+    const followUp = updatedTask('Follow-up overlap')
+    followUp.meta.follow_up = today; followUp.meta.due = today
+    const due = updatedTask('Deadline overlap'); due.meta.due = today
+    const jira = updatedTask('Update only')
+    const inbox = Array.from({ length: 6 }, (_, index) => {
+      const record = newRecord(index % 2 ? 'note' : 'task', `Inbox capture ${index}`)
+      record.meta.created_at = `${addDays(today, -index - 1)}T12:00:00.000Z`
+      return record
+    })
+    inbox[0].meta.follow_up = addDays(today, 3); inbox[0].meta.due = addDays(today, 10)
+    const closed = newRecord('task', 'Closed task'); closed.meta.status = 'Done'; closed.meta.focus = true
+    await render([focus, followUp, due, jira, ...inbox, closed])
+
+    expect([...container.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Focus', 'Follow-ups', 'Due Soon', 'Jira Updates', 'Recently closed', 'Inbox'])
+    for (const [title, record] of [['Focus', focus], ['Follow-ups', followUp], ['Due Soon', due], ['Jira Updates', jira]] as const) {
+      expect(section(title)?.querySelectorAll('.task-row')).toHaveLength(1)
+      expect(section(title)?.querySelector('.task-title')?.textContent).toBe(record.meta.title)
+      expect(section(title)?.textContent).toContain('Jira update')
+      expect(section(title)?.querySelector('h2')?.nextElementSibling?.textContent).toBe('1')
+    }
+    expect(section('Focus')?.querySelectorAll('.date-tag.overdue')).toHaveLength(2)
+    expect([...container.querySelectorAll('.overview-number')].map(el => el.textContent)).toEqual(['1', '2', '0'])
+    expect(section('Inbox')?.querySelectorAll('.inbox-item')).toHaveLength(5)
+    expect(section('Inbox')?.textContent).not.toContain('Inbox capture 5')
+    expect(section('Inbox')?.querySelector('h2')?.nextElementSibling?.textContent).toBe('6')
+    expect(section('Inbox')?.querySelectorAll('.date-tag')).toHaveLength(2)
+    expect(container.querySelector('.nav-link:nth-child(2)')?.textContent).toBe('Inbox10')
+    expect(section('Recently closed')?.querySelectorAll('.task-row')).toHaveLength(1)
+
+    // The full Inbox still includes tasks placed in higher-priority Today sections.
+    await act(async () => (container.querySelector('.nav-link:nth-child(2)') as HTMLButtonElement).click())
+    expect(container.querySelectorAll('.task-row')).toHaveLength(10)
+    expect([...container.querySelectorAll('.task-title')].map(el => el.textContent)).toContain(focus.meta.title)
+  })
+
+  it('hides absorbed sections and reassigns a task when Focus changes without reviewing Jira', async () => {
+    const task = updatedTask('Move between sections')
+    task.meta.focus = true; task.meta.follow_up = today; task.meta.due = today
+    await render([task])
+    expect(section('Follow-ups')).toBeUndefined()
+    expect(section('Due Soon')).toBeUndefined()
+    expect(section('Jira Updates')).toBeUndefined()
+    expect(section('Inbox')?.textContent).toContain('Your Inbox tasks are shown above')
+    expect(section('Inbox')?.querySelector('h2')?.nextElementSibling?.textContent).toBe('0')
+    await act(async () => (section('Focus')?.querySelector('.focus-button') as HTMLButtonElement).click())
+    expect(section('Focus')?.textContent).toContain('Star a task')
+    expect(section('Follow-ups')?.textContent).toContain('Move between sections')
+    expect(section('Follow-ups')?.textContent).toContain('Jira update')
+    expect(container.querySelectorAll('.task-row')).toHaveLength(1)
+    expect(store.save).toHaveBeenCalledOnce()
+    expect(store.save.mock.calls[0][0].meta).toMatchObject({ focus: false, follow_up: today, due: today, jira_seen: {} })
+  })
+})
