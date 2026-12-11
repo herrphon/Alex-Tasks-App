@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Clock3, FileText, ListTodo, Pencil, Plus, Search, Star, X } from 'lucide-react'
-import { MarkdownBody } from '../Editor'
+import { MarkdownBody } from './markdown-body'
 import { newRecord, roles, type Meta, type RecordFile } from '../model'
 import { filterTopics, newTopicRecord, topicEntries, type TopicEntry, type TopicLibraryState } from '../topics'
 import { cn } from '../lib/utils'

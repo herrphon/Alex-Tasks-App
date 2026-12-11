@@ -31,6 +31,7 @@ Free-text search, unsaved captures/edits, scroll positions and temporary UI stat
 - Task statuses: Inbox, Open, In Progress, Waiting, Done.
 - Separate follow-up dates and deadlines, roles and context links.
 - Markdown notes and wiki, safe preview, direct GitHub editing, stale-write detection.
+- [Preview-first task and note details](docs/DETAIL_VIEW.md): compact status/responsibility controls, grouped connections, and expanded source tickets below the document.
 - Agent briefs and a shared human/agent file contract.
 - Note ↔ task conversion in one Git commit, preserving record IDs and linked context; explicit Jira-sync notices on notes.
 - No application backend, analytics, remote fonts, or public data snapshot.
