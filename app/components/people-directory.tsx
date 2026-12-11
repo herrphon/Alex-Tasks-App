@@ -9,6 +9,7 @@ import { Card } from './ui/card'
 import { Input } from './ui/input'
 import { Choice, StatusBadge } from './workspace-ui'
 import { PersonAvatar } from './person-avatar'
+import { Badge } from './ui/badge'
 
 type Props = {
   records: RecordFile[]
@@ -35,7 +36,8 @@ function NoteEntry({ note, topics, open }: { note: RecordFile; topics: RecordFil
 
 export default function PeopleDirectory({ records, selected, select, query, setQuery, role, setRole, team, setTeam, open }: Props) {
   const { teams, people, visible, groups } = peopleDirectory(records, query, role, team)
-  const entry = visible.find(({ person }) => person.meta.id === selected) ?? visible[0]
+  const entry = people.find(({ person }) => person.meta.id === selected)
+  const outsideFilters = entry && !visible.includes(entry)
   const heading = useRef<HTMLHeadingElement>(null)
   const rosterId = useId()
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
@@ -78,6 +80,7 @@ export default function PeopleDirectory({ records, selected, select, query, setQ
         <div className="min-w-0 flex-1"><h2 ref={heading} tabIndex={-1} className="people-person-title">{entry.person.meta.title}</h2><div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">{entry.teams.length ? entry.teams.map(record => <Button key={record.meta.id} variant="link" className="h-auto max-w-full p-0 text-left text-xs whitespace-normal font-normal" onClick={() => open(record)}>{record.meta.title}</Button>) : 'No team assigned'}</div></div>
         <Button variant="ghost" size="icon-sm" onClick={() => { select(entry.person.meta.id); open(entry.person) }} aria-label={`Edit person: ${entry.person.meta.title}`} title="Edit person, team and topics"><Pencil/></Button>
       </header>
+      {outsideFilters && <Badge variant="outline" className="mt-3 self-start">Outside current filters</Badge>}
       <div className="my-5 flex flex-wrap gap-2" aria-label="Topics">{entry.topics.length ? entry.topics.map(topic => <Button key={topic.meta.id} variant="secondary" size="sm" className="h-auto max-w-full py-1 text-left text-xs whitespace-normal font-normal" onClick={() => open(topic)}><BookOpen/>{topic.meta.title}</Button>) : <span className="text-xs text-muted-foreground">No topics yet</span>}</div>
       <section className="border-y py-5" aria-label="About and working notes"><MarkdownBody body={entry.person.body}/></section>
       <section aria-label="Personal notes">
@@ -99,6 +102,6 @@ export default function PeopleDirectory({ records, selected, select, query, setQ
         </div>)}
         {!entry.tasks.length && <p className="text-xs text-muted-foreground">No open tasks linked to this person.</p>}
       </section>
-    </Card> : <Card className="gap-3 p-6 shadow-none"><h2>{people.length ? 'No matching people' : 'Your team directory starts here'}</h2><p className="text-sm text-muted-foreground">{people.length ? 'Try another search or adjust your filters.' : 'Add a person to keep their team, topics and conversation notes together.'}</p><Button variant="outline" className="self-start" onClick={people.length ? resetFilters : () => open(newRecord('person'))}>{people.length ? 'Clear filters' : <><Plus/>New person</>}</Button></Card>}
+    </Card> : <Card className="gap-3 p-6 shadow-none"><h2>{visible.length ? 'Choose a person' : people.length ? 'No matching people' : 'Your team directory starts here'}</h2><p className="text-sm text-muted-foreground">{visible.length ? 'Select someone from the directory to see their context, notes and tasks.' : people.length ? 'Try another search or adjust your filters.' : 'Add a person to keep their team, topics and conversation notes together.'}</p>{!visible.length && <Button variant="outline" className="self-start" onClick={people.length ? resetFilters : () => open(newRecord('person'))}>{people.length ? 'Clear filters' : <><Plus/>New person</>}</Button>}</Card>}
   </div>
 }

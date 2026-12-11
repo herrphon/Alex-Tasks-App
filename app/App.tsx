@@ -13,6 +13,8 @@ import { cn } from './lib/utils'
 import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { JiraSyncStatus } from './components/jira-panel'
 import { TaskStatusIcon } from './components/task-status-icon'
+import { useWorkspaceNavigation } from './use-workspace-navigation'
+import type { View } from './navigation'
 import { initialTopicLibraryState } from './topics'
 
 const Editor = lazy(() => import('./Editor'))
@@ -20,7 +22,6 @@ const PeopleDirectory = lazy(() => import('./components/people-directory'))
 const TopicsLibrary = lazy(() => import('./components/topics-library'))
 const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
 
-type View = 'Today' | 'Tasks' | 'Inbox' | 'Notes' | 'People' | 'Teams' | 'Topics'
 const navigation = [
   { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
   { name: 'Notes', icon: MessageSquare }, { name: 'People', icon: Users }, { name: 'Teams', icon: Folder },
@@ -102,14 +103,12 @@ export default function App() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [view, setView] = useState<View>('Today')
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('Active')
-  const [role, setRole] = useState('All roles')
-  const [team, setTeam] = useState('All teams')
-  const [selectedPerson, setSelectedPerson] = useState('')
+  const { view, query, status, role, team, selectedPerson, editor, restoring, message: locationMessage,
+    navigate: navigateLocation, open, close, openFromEditor, filter, selectPerson, setQuery } = useWorkspaceNavigation(snapshot?.records ?? null)
+  const setStatus = (value: string) => filter('status', value)
+  const setRole = (value: string) => filter('role', value)
+  const setTeam = (value: string) => filter('team', value)
   const [topicState, setTopicState] = useState(initialTopicLibraryState)
-  const [editor, setEditor] = useState<{ record: RecordFile; isNew: boolean; key: string; pending?: boolean } | null>(null)
   const [today, setToday] = useState(localDate())
   const activeStore = useRef(store)
   activeStore.current = store
@@ -166,9 +165,8 @@ export default function App() {
   const disconnect = () => {
     activeStore.current = null
     revision.current++
-    forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setEditor(null); setError(''); setQuery(''); setSelectedPerson(''); setTopicState(initialTopicLibraryState)
+    forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setError(''); setTopicState(initialTopicLibraryState)
   }
-  const open = (record: RecordFile) => setEditor({ record, isNew: !record.sha, key: `${record.meta.id}:${record.path}` })
   const capture = (kind: Kind = 'task') => open(newRecord(kind))
   const persist = async (write: () => Promise<RecordFile>) => {
     if (!store) throw new Error('Connect to GitHub first')
@@ -194,7 +192,7 @@ export default function App() {
     try { await save({ ...record, meta: { ...record.meta, ...patch } }) }
     catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save')
-      setEditor({ record: { ...record, meta: { ...record.meta, ...patch } }, isNew: false, key: `${record.meta.id}:${record.path}`, pending: true })
+      open({ ...record, meta: { ...record.meta, ...patch } }, true)
     }
   }
   const matches = (record: RecordFile) => {
@@ -206,10 +204,10 @@ export default function App() {
   }
   const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
-  const navigate = (next: View) => { setEditor(null); setView(next); setQuery(''); setStatus('Active'); setRole('All roles'); setTeam('All teams'); setTopicState(initialTopicLibraryState) }
+  const navigate = (next: View, status = 'Active') => { navigateLocation(next, status); setTopicState(initialTopicLibraryState) }
   const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
     {rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
-    {items.length > 0 && <Button variant="ghost" className="m-2 text-black hover:text-black" onClick={() => { navigate('Tasks'); setStatus('Done') }}>View all closed tasks <ArrowRight/></Button>}
+    {items.length > 0 && <Button variant="ghost" className="m-2 text-black hover:text-black" onClick={() => navigate('Tasks', 'Done')}>View all closed tasks <ArrowRight/></Button>}
   </Section>
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
 
@@ -220,9 +218,10 @@ export default function App() {
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
     </aside>
     <div className="workspace"><header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13}/><span>{view}</span></div><div className="topbar-actions"><span className="sync-text">{loading ? 'Refreshing…' : snapshot ? `Read at ${new Date(snapshot.loadedAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}` : 'Not loaded'}</span><Button variant="ghost" size="icon-sm" aria-label="Refresh from GitHub" disabled={loading || saving} onClick={() => void refresh().catch(() => {})}><RefreshCw className={loading ? 'spin' : ''}/></Button></div></header>
-      {editor ? <Suspense fallback={<main className="loading-state" role="status">Opening editor…</main>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh}
-        close={() => setEditor(current => current === editor ? null : current)}
-        open={next => setEditor(current => current === editor ? { record: next, isNew: !next.sha, key: `${next.meta.id}:${next.path}` } : current)}
+      {locationMessage && <Notice className="m-5">{locationMessage}</Notice>}
+      {snapshot && restoring ? <main className="loading-state" role="status">Restoring your location…</main> : editor ? <Suspense fallback={<main className="loading-state" role="status">Opening editor…</main>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh}
+        close={() => close(editor)}
+        open={next => openFromEditor(editor, next)}
         isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
       <main className="main-content"><div className="page-heading"><div>{view === 'Today' && <span className="eyebrow">{date}</span>}<h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
         {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
@@ -233,7 +232,7 @@ export default function App() {
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
           {view === 'Today' ? <>
-            <div className="daily-overview"><div><span className="overview-number">{sections.focus.length}</span><span>in focus</span></div><div><span className="overview-number">{sections.followUps.length}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => { navigate('Tasks'); setStatus('Waiting') }}>waiting on others <ArrowRight/></Button></div>{snapshot.jiraConfig ? <JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/> : <p>One next step at a time.</p>}</div>
+            <div className="daily-overview"><div><span className="overview-number">{sections.focus.length}</span><span>in focus</span></div><div><span className="overview-number">{sections.followUps.length}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => navigate('Tasks', 'Waiting')}>waiting on others <ArrowRight/></Button></div>{snapshot.jiraConfig ? <JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/> : <p>One next step at a time.</p>}</div>
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
               <Section title="Follow-ups" icon={<Clock3 size={18}/>} count={sections.followUps.length} hint="Today & overdue">{rows(sections.followUps, 'No follow-ups due. Your waiting items can rest here until it is time.')}</Section>
@@ -248,7 +247,7 @@ export default function App() {
             </Section>
               <Card className="quiet-card gap-3 bg-accent/50 p-5 shadow-none max-[760px]:hidden"><span className="eyebrow mb-0">A useful rhythm</span><h3 className="font-semibold">Clear a little space.</h3><p className="text-xs leading-relaxed text-muted-foreground">Review your Inbox. Pick a few things to focus on. Give waiting items a follow-up date.</p><span className="text-xs text-muted-foreground">Five minutes is a good start.</span></Card>
             </div></div>
-          </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={setSelectedPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : view === 'Topics' ? <Suspense fallback={<p role="status">Loading topic library…</p>}><TopicsLibrary records={records} state={topicState} setState={setTopicState} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open} update={(record, patch) => void update(record, patch)} busy={saving} today={today}/></Suspense> : <>
+          </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={selectPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : view === 'Topics' ? <Suspense fallback={<p role="status">Loading topic library…</p>}><TopicsLibrary records={records} state={topicState} setState={setTopicState} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open} update={(record, patch) => void update(record, patch)} busy={saving} today={today}/></Suspense> : <>
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
               {view === 'Tasks' && <Choice label="Filter by status" className="filter-choice" value={status} onValueChange={setStatus} options={['Active', 'All statuses', ...statuses]}/>}
               <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={['All roles', ...roles]}/>
