@@ -1,6 +1,6 @@
 import { noteStatuses, roles, statuses, type Kind, type RecordFile } from './model'
 
-export const views = ['Today', 'Inbox', 'Tasks', 'Notes', 'People', 'Teams', 'Topics'] as const
+export const views = ['Today', 'Inbox', ...(import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('prototype') === 'kanban' ? ['Kanban' as const] : []), 'Tasks', 'Notes', 'People', 'Teams', 'Topics'] as const
 export type View = typeof views[number]
 export type EditorLocation = { record: RecordFile; isNew: boolean; key: string; pending?: boolean }
 export type WorkspaceLocation = {

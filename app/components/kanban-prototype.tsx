@@ -1,6 +1,6 @@
 // THROWAWAY: Which board best supports personal work across roles?
-// Five structurally different variants on the existing #tasks view, via ?variant=A…E.
-import { useEffect, useState, type DragEvent } from 'react'
+// Round two: keep B and D on #kanban, with selectable grouping via ?group=.
+import { Fragment, useEffect, useState, type DragEvent } from 'react'
 import { ArrowDown, ArrowRight, Check, Clock3, Code2, Columns3, Flag, Layers3, Plus, RotateCcw, Search, Star, Target, Users } from 'lucide-react'
 import { addDays, isTask, newRecord, roles, statuses, type Meta, type RecordFile, type Status } from '../model'
 import { Button } from './ui/button'
@@ -13,22 +13,43 @@ import { TaskStatusIcon } from './task-status-icon'
 import { PrototypeSwitcher, type PrototypeVariant } from './prototype-switcher'
 
 const variants: PrototypeVariant[] = [
-  { key: 'A', name: 'Classic flow', question: 'Can one clear, familiar board hold the whole picture?' },
-  { key: 'B', name: 'Role lanes', question: 'Does separating your roles make the workload easier to balance?' },
-  { key: 'C', name: 'Focus desk', question: 'What if the board made room for just the work you choose next?' },
+  { key: 'B', name: 'Swimlanes', question: 'Choose a perspective, then follow the work across statuses.' },
   { key: 'D', name: 'Compact matrix', question: 'Can a denser, keyboard-friendly overview beat a wall of cards?' },
-  { key: 'E', name: 'Follow-up radar', question: 'What if waiting and follow-ups were the first thing you saw?' },
 ]
 const hints: Record<Status, string> = { Inbox: 'Make sense of it', Open: 'Ready for a next step', 'In Progress': 'Actively moving', Waiting: 'An answer from elsewhere', Done: 'Closed by you' }
-const roleIcons = [Layers3, Users, Code2, Columns3]
+const groupOptions = [
+  { value: 'roles', label: 'Role' }, { value: 'teams', label: 'Team' },
+  { value: 'people', label: 'Person' }, { value: 'topics', label: 'Topic' },
+  { value: 'responsibility', label: 'Responsibility' }, { value: 'none', label: 'No grouping' },
+] as const
+type Grouping = typeof groupOptions[number]['value']
+const readGrouping = (): Grouping => groupOptions.find(option => option.value === new URLSearchParams(location.search).get('group'))?.value ?? 'roles'
+const readVariant = () => new URLSearchParams(location.search).get('variant') === 'D' ? 'D' : 'B'
+type TaskGroup = { id: string; label: string; tasks: RecordFile[] }
 type BoardProps = {
   tasks: RecordFile[]; all: RecordFile[]; today: string
+  grouping: Grouping; groups: TaskGroup[]
   open: (record: RecordFile) => void
   change: (id: string, patch: Partial<Meta>) => void
   add: (status: Status) => void
 }
 const dateLabel = (value: string, today: string) => value === today ? 'Today' : value === addDays(today, 1) ? 'Tomorrow' : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(`${value}T12:00:00`))
 const contextNames = (record: RecordFile, all: RecordFile[]) => record.meta.teams.map(id => all.find(r => r.meta.id === id)?.meta.title).filter(Boolean).join(' · ') || 'No team'
+
+function taskGroups(tasks: RecordFile[], all: RecordFile[], grouping: Grouping): TaskGroup[] {
+  if (grouping === 'none') return [{ id: 'all', label: 'All tasks', tasks }]
+  const keys = (record: RecordFile) => grouping === 'responsibility' ? [record.meta.responsibility] : record.meta[grouping]
+  const ids = grouping === 'roles' ? [...roles] : grouping === 'responsibility' ? ['Do', 'Follow up', 'Observe'] : [...new Set(tasks.flatMap(keys))]
+  const groups = ids.map(id => ({ id: `${grouping}:${id}`, label: all.find(record => record.meta.id === id)?.meta.title ?? id, tasks: tasks.filter(record => keys(record).includes(id)) }))
+  if (grouping !== 'roles' && grouping !== 'responsibility') groups.sort((a, b) => a.label.localeCompare(b.label))
+  const unassigned = tasks.filter(record => !keys(record).length)
+  if (unassigned.length) groups.push({ id: `${grouping}:unassigned`, label: `No ${groupOptions.find(option => option.value === grouping)!.label.toLowerCase()}`, tasks: unassigned })
+  return groups.filter(group => group.tasks.length)
+}
+
+function groupingHint(grouping: Grouping) {
+  return grouping === 'none' || grouping === 'responsibility' ? 'Each task appears once.' : 'Tasks with multiple values appear in every matching group; totals count unique tasks.'
+}
 
 function Dates({ record, today }: { record: RecordFile; today: string }) {
   const { follow_up, due, status } = record.meta
@@ -66,14 +87,13 @@ export function VariantA(board: BoardProps) {
 
 export function VariantB(board: BoardProps) {
   const [collapsed, setCollapsed] = useState<string[]>([])
-  return <div><div className="kb-section-caption"><span><Layers3 size={15}/> One board, different hats</span><span>Multi-role tasks appear in each matching lane</span></div><div className="kb-scroll" tabIndex={0} role="region" aria-label="Role swimlanes, scroll horizontally"><div className="kb-swimlanes">
-    <div className="kb-swimlane-head"><span>ROLE / STATUS</span>{statuses.map(status => <StatusBadge key={status} status={status}/>)}</div>
-    {[...roles, 'Unassigned role'].map((role, index) => {
-      const tasks = board.tasks.filter(r => role === 'Unassigned role' ? !r.meta.roles.length : r.meta.roles.includes(role as typeof roles[number]))
-      const Icon = roleIcons[index]
-      return <section className="kb-swimlane" key={role} aria-label={`${role} lane`}>
-        <div className="kb-lane-label"><Icon size={20} className="text-primary"/><h3>{role}</h3><span>{tasks.length} tasks</span><Button size="sm" variant="ghost" onClick={() => setCollapsed(previous => previous.includes(role) ? previous.filter(value => value !== role) : [...previous, role])} aria-expanded={!collapsed.includes(role)}>{collapsed.includes(role) ? 'Expand' : 'Collapse'}</Button></div>
-        {collapsed.includes(role) ? <p className="kb-collapsed text-muted-foreground">Lane collapsed</p> : statuses.map(status => <div key={status} className="kb-lane-cell" onDragOver={event => event.preventDefault()} onDrop={event => drop(event, status, board)}>{tasks.filter(r => r.meta.status === status).map(record => <TaskCard key={record.meta.id} record={record} board={board} compact/>)}{!tasks.some(r => r.meta.status === status) && <span className="kb-lane-empty text-muted-foreground">—</span>}</div>)}
+  return <div><div className="kb-section-caption"><span><Layers3 size={15}/> Work, from your chosen perspective</span><span>Drag to change status · grouping stays the same</span></div><div className="kb-scroll" tabIndex={0} role="region" aria-label="Task swimlanes, scroll horizontally"><div className="kb-swimlanes">
+    <div className="kb-swimlane-head"><span>{board.grouping === 'none' ? 'TASKS' : groupOptions.find(option => option.value === board.grouping)!.label.toUpperCase()} / STATUS</span>{statuses.map(status => <StatusBadge key={status} status={status}/>)}</div>
+    {board.groups.map(({ id, label, tasks }) => {
+      const Icon = board.grouping === 'people' || board.grouping === 'teams' ? Users : Layers3
+      return <section className="kb-swimlane" key={id} aria-label={`${label} lane`}>
+        <div className="kb-lane-label"><Icon size={20} className="text-primary"/><h3>{label}</h3><span>{tasks.length} tasks</span><Button size="sm" variant="ghost" onClick={() => setCollapsed(previous => previous.includes(id) ? previous.filter(value => value !== id) : [...previous, id])} aria-label={`${collapsed.includes(id) ? 'Expand' : 'Collapse'} ${label}`} aria-expanded={!collapsed.includes(id)}>{collapsed.includes(id) ? 'Expand' : 'Collapse'}</Button></div>
+        {collapsed.includes(id) ? <p className="kb-collapsed text-muted-foreground">Lane collapsed</p> : statuses.map(status => <div key={status} className="kb-lane-cell" onDragOver={event => event.preventDefault()} onDrop={event => drop(event, status, board)}>{tasks.filter(r => r.meta.status === status).map(record => <TaskCard key={record.meta.id} record={record} board={board} compact/>)}{!tasks.some(r => r.meta.status === status) && <span className="kb-lane-empty text-muted-foreground">—</span>}</div>)}
       </section>
     })}
   </div></div></div>
@@ -94,10 +114,13 @@ export function VariantC(board: BoardProps) {
 }
 
 export function VariantD(board: BoardProps) {
-  return <div><div className="kb-section-caption"><span><Code2 size={15}/> Less scrolling. More context.</span><span>Select a cell to move a task</span></div><div className="kb-scroll kb-matrix-wrap bg-card" tabIndex={0} role="region" aria-label="Task status matrix"><table className="kb-matrix"><thead><tr><th>Task / next action</th><th>Team context</th>{statuses.map(status => <th key={status}><StatusBadge status={status}/><small>{board.tasks.filter(r => r.meta.status === status).length}</small></th>)}<th>Dates</th></tr></thead><tbody>{board.tasks.map(record => <tr key={record.meta.id}>
+  const [collapsed, setCollapsed] = useState<string[]>([])
+  return <div><div className="kb-section-caption"><span><Code2 size={15}/> Less scrolling. More context.</span><span>Select a cell to move a task</span></div><div className="kb-scroll kb-matrix-wrap bg-card" tabIndex={0} role="region" aria-label="Task status matrix"><table className="kb-matrix"><thead><tr><th>Task / next action</th><th>Team context</th>{statuses.map(status => <th key={status}><StatusBadge status={status}/><small>{board.tasks.filter(r => r.meta.status === status).length}</small></th>)}<th>Dates</th></tr></thead><tbody>{board.groups.map(group => <Fragment key={group.id}>
+    {board.grouping !== 'none' && <tr className="kb-matrix-group"><th colSpan={8} scope="rowgroup"><Button variant="ghost" size="sm" aria-expanded={!collapsed.includes(group.id)} aria-label={`${collapsed.includes(group.id) ? 'Expand' : 'Collapse'} ${group.label}`} onClick={() => setCollapsed(previous => previous.includes(group.id) ? previous.filter(id => id !== group.id) : [...previous, group.id])}><Layers3 size={14}/>{group.label}<Badge variant="secondary">{group.tasks.length}</Badge><span className="text-muted-foreground">{collapsed.includes(group.id) ? 'Expand' : 'Collapse'}</span></Button></th></tr>}
+    {(!collapsed.includes(group.id) || board.grouping === 'none') && group.tasks.map(record => <tr key={record.meta.id} data-task-id={record.meta.id}>
     <td><div className="kb-matrix-task"><Button variant="ghost" size="icon-xs" aria-label={`${record.meta.focus ? 'Unstar' : 'Star'} ${record.meta.title}`} onClick={() => board.change(record.meta.id, { focus: !record.meta.focus })} className={record.meta.focus ? 'text-amber-600' : 'text-muted-foreground'}><Star size={12} fill={record.meta.focus ? 'currentColor' : 'none'}/></Button><div><Button variant="ghost" className="h-auto justify-start whitespace-normal p-0 text-left text-xs" onClick={() => board.open(record)}>{record.meta.title}</Button><small>{record.meta.next_action || record.meta.roles.join(' · ') || 'Next action not defined'}</small></div></div></td>
     <td className="text-muted-foreground">{contextNames(record, board.all)}</td>{statuses.map(status => <td key={status} data-task-status={status} className={record.meta.status === status ? 'kb-matrix-active' : ''}><Button variant="ghost" size="icon-sm" aria-label={`Move ${record.meta.title} to ${status}`} aria-pressed={record.meta.status === status} onClick={() => board.change(record.meta.id, { status })} className={record.meta.status === status ? 'text-[var(--status-color)]' : 'text-border hover:text-primary'}>{record.meta.status === status ? <TaskStatusIcon status={status}/> : <span className="kb-matrix-dot"/>}</Button></td>)}<td><Dates record={record} today={board.today}/></td>
-  </tr>)}</tbody></table></div><div className="kb-matrix-add"><Button variant="ghost" onClick={() => board.add('Inbox')}><Plus/>Add a task to Inbox</Button><span className="text-muted-foreground">{board.tasks.length} tasks · one row per task</span></div></div>
+  </tr>)}</Fragment>)}</tbody></table></div><div className="kb-matrix-add"><Button variant="ghost" onClick={() => board.add('Inbox')}><Plus/>Add a task to Inbox</Button><span className="text-muted-foreground">{board.tasks.length} unique tasks · {board.grouping === 'none' ? 'one row per task' : `${board.groups.length} groups`}</span></div></div>
 }
 
 export function VariantE(board: BoardProps) {
@@ -109,7 +132,8 @@ export function VariantE(board: BoardProps) {
 }
 
 export default function KanbanPrototype({ records, today, synthetic }: { records: RecordFile[]; today: string; synthetic: boolean }) {
-  const [variant, setVariant] = useState(() => new URLSearchParams(location.search).get('variant') || 'A')
+  const [variant, setVariant] = useState(readVariant)
+  const [grouping, setGrouping] = useState<Grouping>(readGrouping)
   const [tasks, setTasks] = useState(() => structuredClone(records.filter(isTask)))
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('All roles')
@@ -126,8 +150,15 @@ export default function KanbanPrototype({ records, today, synthetic }: { records
     url.searchParams.set('variant', key)
     history.replaceState(history.state, '', url)
   }
+  const chooseGrouping = (value: string) => {
+    const next = value as Grouping
+    setGrouping(next)
+    const url = new URL(location.href)
+    url.searchParams.set('group', next)
+    history.replaceState(history.state, '', url)
+  }
   useEffect(() => {
-    const pop = () => setVariant(new URLSearchParams(location.search).get('variant') || 'A')
+    const pop = () => { setVariant(readVariant()); setGrouping(readGrouping()) }
     window.addEventListener('popstate', pop)
     return () => window.removeEventListener('popstate', pop)
   }, [])
@@ -143,16 +174,17 @@ export default function KanbanPrototype({ records, today, synthetic }: { records
       && (!focusOnly || meta.focus && meta.status !== 'Done')
   })
   const selectedRecord = tasks.find(record => record.meta.id === selected)
-  const board: BoardProps = { tasks: filtered, all: records, today, open: record => setSelected(record.meta.id), change, add: status => { setTitle(''); setAdding(status) } }
-  const Variant = { A: VariantA, B: VariantB, C: VariantC, D: VariantD, E: VariantE }[currentVariant.key]!
+  const board: BoardProps = { tasks: filtered, all: records, today, grouping, groups: taskGroups(filtered, records, grouping), open: record => setSelected(record.meta.id), change, add: status => { setTitle(''); setAdding(status) } }
+  const Variant = currentVariant.key === 'D' ? VariantD : VariantB
   return <div className="kanban-prototype" data-variant={currentVariant.key}>
-    <div className="kb-heading"><div><span className="eyebrow">Workspace / Tasks</span><h1>{currentVariant.name}<span className="text-muted-foreground">.</span></h1><p className="text-muted-foreground">{currentVariant.question}</p></div><Button onClick={() => board.add('Inbox')}><Plus/>New task</Button></div>
+    <div className="kb-heading"><div><span className="eyebrow">Workspace / Kanban</span><h1>{currentVariant.name}<span className="text-muted-foreground">.</span></h1><p className="text-muted-foreground">{currentVariant.question}</p></div><Button onClick={() => board.add('Inbox')}><Plus/>New task</Button></div>
     <div className="kb-preview-line text-muted-foreground"><span className="kb-preview-dot bg-amber-500"/><span>Design study · {synthetic ? 'synthetic tasks' : 'in-memory copy of connected tasks'} · no saves</span><Button size="sm" variant="ghost" className="ml-auto h-7 text-xs text-muted-foreground" onClick={() => { setTasks(structuredClone(records.filter(isTask))); setMessage('Reset to the loaded tasks.'); setSelected('') }}><RotateCcw size={12}/>Reset</Button></div>
     <div className="kb-toolbar"><div className="relative min-w-40 flex-1 max-[760px]:basis-full"><Search size={15} className="absolute top-3 left-3 text-muted-foreground"/><Input className="bg-card pl-9" aria-label="Search board" placeholder="Find a task or next action…" value={query} onChange={event => setQuery(event.target.value)}/></div><Choice label="Board role" value={role} onValueChange={setRole} options={['All roles', ...roles]} className="kb-filter"/><Choice label="Board team" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(r => r.meta.kind === 'team').map(r => ({ value: r.meta.id, label: r.meta.title }))]} className="kb-filter"/><Button variant={focusOnly ? 'secondary' : 'outline'} aria-pressed={focusOnly} onClick={() => setFocusOnly(!focusOnly)}><Star size={14}/>Focus</Button></div>
+    <div className="kb-grouping"><span className="kb-group-label"><Layers3 size={15}/>Group by</span><Choice label="Group swimlanes by" value={grouping} onValueChange={chooseGrouping} options={groupOptions} className="kb-group-choice"/><p className="text-muted-foreground">{groupingHint(grouping)}</p></div>
     <div className="kb-overview text-muted-foreground"><span><strong className="text-foreground">{filtered.length}</strong> tasks in view</span><span><strong className="text-foreground">{filtered.filter(r => r.meta.status === 'In Progress').length}</strong> in progress</span><span><strong className="text-foreground">{filtered.filter(r => r.meta.status !== 'Done' && r.meta.focus).length}</strong> in focus</span><span className="kb-overview-note">Roles and teams stay separate.</span></div>
     {!filtered.length && <div className="kb-no-results bg-card"><Search size={22}/><h2>No tasks match these filters.</h2><Button variant="outline" onClick={() => { setQuery(''); setRole('All roles'); setTeam('All teams'); setFocusOnly(false) }}>Clear filters</Button></div>}
-    <Variant {...board}/>
-    <div className="kb-state-line"><span role="status" className="text-muted-foreground">{message}</span><details className="kb-state"><summary>Inspect prototype state</summary><pre>{JSON.stringify({ variant: currentVariant.key, today, filters: { query, role, team, focusOnly }, visibleIds: filtered.map(r => r.meta.id), tasks }, null, 2)}</pre></details></div>
+    {!!filtered.length && <Variant {...board}/>}
+    <div className="kb-state-line"><span role="status" className="text-muted-foreground">{message}</span><details className="kb-state"><summary>Inspect prototype state</summary><pre>{JSON.stringify({ variant: currentVariant.key, grouping, groups: board.groups.map(group => ({ id: group.id, label: group.label, taskIds: group.tasks.map(record => record.meta.id) })), today, filters: { query, role, team, focusOnly }, visibleIds: filtered.map(r => r.meta.id), tasks }, null, 2)}</pre></details></div>
     <PrototypeSwitcher variants={variants} current={currentVariant.key} onChange={chooseVariant}/>
     <Dialog open={!!selectedRecord} onOpenChange={open => { if (!open) setSelected('') }}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle className="pr-6 leading-snug">{selectedRecord?.meta.title}</DialogTitle><DialogDescription>Task details · every change stays in this preview.</DialogDescription></DialogHeader>{selectedRecord && <><div className="kb-detail-grid"><Field label="Personal status"><Choice label="Personal status" value={selectedRecord.meta.status} onValueChange={status => change(selected, { status: status as Status })} options={statuses}/></Field><Field label="Responsibility"><Choice label="Responsibility" value={selectedRecord.meta.responsibility} onValueChange={responsibility => change(selected, { responsibility: responsibility as Meta['responsibility'] })} options={['Do', 'Follow up', 'Observe']}/></Field><Field label="Follow-up reminder"><Input type="date" value={selectedRecord.meta.follow_up || ''} onChange={event => change(selected, { follow_up: event.target.value || null })}/></Field><Field label="Actual deadline"><Input type="date" value={selectedRecord.meta.due || ''} onChange={event => change(selected, { due: event.target.value || null })}/></Field></div><Field label="Next action"><Input value={selectedRecord.meta.next_action} onChange={event => change(selected, { next_action: event.target.value })}/></Field><Button variant="outline" aria-pressed={selectedRecord.meta.focus} onClick={() => change(selected, { focus: !selectedRecord.meta.focus })}><Star fill={selectedRecord.meta.focus ? 'currentColor' : 'none'}/>{selectedRecord.meta.focus ? 'Remove from focus' : 'Add to focus'}</Button><div className="text-xs leading-relaxed text-muted-foreground">Role: {selectedRecord.meta.roles.join(' · ') || 'Unassigned'}<br/>Team: {contextNames(selectedRecord, records)}</div><p className="whitespace-pre-wrap text-sm text-muted-foreground">{selectedRecord.body}</p><Button onClick={() => setSelected('')}><Check/>Done exploring</Button></>}</DialogContent></Dialog>
     <Dialog open={adding !== null} onOpenChange={open => { if (!open) setAdding(null) }}><DialogContent><DialogHeader><DialogTitle>Add a preview task</DialogTitle><DialogDescription>Starts in {adding}. This task only exists in memory.</DialogDescription></DialogHeader><form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!title.trim() || !adding) return; const record = newRecord('task', title.trim()); record.meta.status = adding; setTasks(previous => [...previous, record]); setAdding(null); setMessage('Added a preview task · in memory only') }}><Field label="Title"><Input required maxLength={300} value={title} onChange={event => setTitle(event.target.value)} placeholder="What is the next thing to do?"/></Field><Button type="submit"><Plus/>Add to {adding}</Button></form></DialogContent></Dialog>

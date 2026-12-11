@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, BookOpen, Check, ChevronRight, CircleCheck, Clock3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, ChevronRight, CircleCheck, Clock3, Columns3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
 import { GitHubStore, forgetConnection, persistConnection, readConnection, type Connection, type Store } from './github'
 import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, noteStatus, noteStatuses, recordStatus, roles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
 import { Button } from './components/ui/button'
@@ -25,7 +25,8 @@ const kanbanPrototype = import.meta.env.DEV && new URLSearchParams(location.sear
 const KanbanPrototype = import.meta.env.DEV ? lazy(() => import('./components/kanban-prototype')) : null
 
 const navigation = [
-  { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
+  { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox },
+  ...(kanbanPrototype ? [{ name: 'Kanban' as const, icon: Columns3 }] : []), { name: 'Tasks', icon: LayoutList },
   { name: 'Notes', icon: MessageSquare }, { name: 'People', icon: Users }, { name: 'Teams', icon: Folder },
   { name: 'Topics', icon: BookOpen },
 ] as const
@@ -231,7 +232,7 @@ export default function App() {
   if (!connection) return <Login connect={connect}/>
   return <div className={cn('app-shell', editor && 'has-editor')}>
     <aside className="sidebar"><a className="brand" href="#today" onClick={e => { e.preventDefault(); navigate('Today') }}><span className="brand-mark"><Check size={22}/></span><span>Alex Tasks<span className="brand-subtitle">Your working context</span></span></a>
-      <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.totals.inbox > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.totals.inbox}</Badge>}</Button>)}</nav>
+      <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', name === 'People' && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.totals.inbox > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.totals.inbox}</Badge>}</Button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
     </aside>
     <div className="workspace"><header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13}/><span>{view}</span></div><div className="topbar-actions"><JiraSyncStatus compact config={snapshot?.jiraConfig} snapshot={snapshot?.jira} repository={connection.repository}/><span role="status" aria-live="polite" aria-atomic="true">
@@ -242,14 +243,14 @@ export default function App() {
         close={() => close(editor)}
         open={next => openFromEditor(editor, next)}
         isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
-      <main className={cn('main-content', kanbanPrototype && view === 'Tasks' && 'kanban-prototype-host')}>
-        {!(kanbanPrototype && view === 'Tasks') && <div className="page-heading"><div>{view === 'Today' && <span className="eyebrow">{date}</span>}<h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New Note' : view === 'Tasks' ? 'New Task' : 'Quick Capture'}</Button></div>}
-        {connection.repository === 'demo/workspace' && !(kanbanPrototype && view === 'Tasks') && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
+      <main className={cn('main-content', kanbanPrototype && view === 'Kanban' && 'kanban-prototype-host')}>
+        {!(kanbanPrototype && view === 'Kanban') && <div className="page-heading"><div>{view === 'Today' && <span className="eyebrow">{date}</span>}<h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New Note' : view === 'Tasks' ? 'New Task' : 'Quick Capture'}</Button></div>}
+        {connection.repository === 'demo/workspace' && !(kanbanPrototype && view === 'Kanban') && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
-          {view === 'Tasks' && kanbanPrototype && KanbanPrototype ? <Suspense fallback={<p role="status">Loading board prototypes…</p>}><KanbanPrototype records={records} today={today} synthetic={demoMode}/></Suspense> : view === 'Today' ? <>
+          {view === 'Kanban' && kanbanPrototype && KanbanPrototype ? <Suspense fallback={<p role="status">Loading board prototypes…</p>}><KanbanPrototype records={records} today={today} synthetic={demoMode}/></Suspense> : view === 'Today' ? <>
             <div className="daily-overview"><div><span className="overview-number">{sections.totals.focus}</span><span>in focus</span></div><div><span className="overview-number">{sections.totals.followUps}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => navigate('Tasks', 'Waiting')}>waiting on others <ArrowRight/></Button></div>{!snapshot.jiraConfig && <p>One next step at a time.</p>}</div>
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
@@ -287,6 +288,6 @@ export default function App() {
       </main><footer className="workspace-footer"><span>Stored in GitHub · Yours to keep.</span></footer></>}
     </div>
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
-    {!editor && !(kanbanPrototype && view === 'Tasks') && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
+    {!editor && !(kanbanPrototype && view === 'Kanban') && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
   </div>
 }

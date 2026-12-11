@@ -329,7 +329,7 @@
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0s !important; } }
 }
 
-/* THROWAWAY kanban design study. Layouts are scoped to the development Tasks preview. */
+/* THROWAWAY kanban design study. Layouts are scoped to the development Kanban preview. */
 @layer components {
   .kanban-prototype-host { max-width: none; padding: 32px 28px 110px; min-width: 0; }
   .kanban-prototype { min-width: 0; }
@@ -342,6 +342,10 @@
   .kb-preview-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
   .kb-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .kb-filter { max-width: 210px; }
+  .kb-grouping { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .kb-group-label { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; }
+  .kb-group-choice { width: 180px; }
+  .kb-grouping p { flex: 1 1 240px; font-size: 10px; line-height: 1.6; }
   .kb-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: 10px; padding: 16px 0 24px; }
   .kb-overview strong { font-size: 12px; font-weight: 600; margin-right: 3px; }
   .kb-overview-note { margin-left: auto; }
@@ -414,6 +418,8 @@
   .kb-matrix td:nth-child(2) { width: 12%; font-size: 9px; }
   .kb-matrix td[data-task-status], .kb-matrix th:nth-child(n+3):nth-child(-n+7) { text-align: center; }
   .kb-matrix tbody tr:hover { background: var(--muted); }
+  .kb-matrix .kb-matrix-group th { padding: 6px 12px; border-top: 1px solid var(--border); background: var(--muted); }
+  .kb-matrix-group button { font-size: 11px; }
   .kb-matrix td.kb-matrix-active { background: var(--status-fill); }
   .kb-matrix-task { display: flex; gap: 9px; align-items: flex-start; }
   .kb-matrix-task small { display: block; color: var(--muted-foreground); font-size: 9px; margin-top: 3px; }

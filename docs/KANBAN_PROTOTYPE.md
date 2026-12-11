@@ -2,7 +2,7 @@
 
 **Question:** Which board best supports personal tasks across Architecture, People Management and Development?
 
-Five structurally different variants on the existing Tasks view. The app sidebar, header, auth and data loading remain in place. The board copies task records into memory; its interactions never call a store mutation.
+Round two keeps the owner's preferred **B (Swimlanes)** and **D (Compact matrix)**. Kanban is its own menu entry directly below Inbox, at `#kanban`; Tasks remains the task list. Both layouts offer the same grouping selector. The board copies task records into memory; its interactions never call a store mutation.
 
 ## Run
 
@@ -12,25 +12,24 @@ After the standard `npm ci` setup:
 npm run prototype:kanban
 ```
 
-Open <http://127.0.0.1:5189/?demo=kanban&prototype=kanban&variant=A#tasks>.
+Open [B · Swimlanes](http://127.0.0.1:5189/?demo=kanban&prototype=kanban&variant=B&group=roles#kanban) or [D · Compact matrix](http://127.0.0.1:5189/?demo=kanban&prototype=kanban&variant=D&group=roles#kanban).
 
-The preview uses synthetic tasks and context records. To explore records from your connected workspace, omit `demo=kanban` and connect normally. The board still only changes an in-memory copy. Leaving the Tasks view resets the board on return. Reloading resets it too.
+The preview uses synthetic tasks and context records, including multi-role, multi-team, multi-person and multi-topic examples. To explore records from your connected workspace, omit `demo=kanban` and connect normally. The board still only changes an in-memory copy. Leaving Kanban resets its task edits on return. Reloading resets edits too.
 
 ## Variants
 
 | Key | Design | Question |
 | --- | --- | --- |
-| A | Classic flow | Is a familiar five-column board the clearest overview? |
-| B | Role lanes | Do role × status swimlanes make workload balance easier? |
-| C | Focus desk | Does a selected focus task above the remaining board help choose the next action? |
-| D | Compact matrix | Is one task per row with clickable status cells easier to scan? |
-| E | Follow-up radar | Should a follow-up rail lead, with status-grouped task strips alongside? |
+| B | Swimlanes | Do selectable context × status swimlanes make workload balance easier? |
+| D | Compact matrix | Are grouped task rows with clickable status cells easier to scan? |
 
-Use the floating bottom switcher or Left/Right arrows. The `variant` search parameter persists across reloads; edits do not. Arrow keys keep their normal behavior in editors and selection controls.
+Use the floating bottom switcher or Left/Right arrows. The `variant` and `group` search parameters persist across reloads; edits do not. Arrow keys keep their normal behavior in editors and selection controls. Earlier A/C/E experiments remain in the study source/history but are no longer in the comparison switcher. Unknown variant values fall back to B.
 
-Try searching, role/team filters, starring, adding a task, card details, status cells (D), and drag/drop (A/B/C/E). On touch or keyboard, use card details or matrix cells to change status. In B, a multi-role task appears in every matching role lane; dropping changes status only. In C, focused open tasks appear above the remaining board, and Done tasks stay below even if still starred. All variants keep follow-ups and actual deadlines separate.
+Try searching, role/team filters, starring, adding a task, card details, status cells (D), and drag/drop (B). On touch or keyboard, use card details or matrix cells to change status. Both layouts keep follow-ups and actual deadlines separate.
 
-“Inspect prototype state” renders the full in-memory task records, visible IDs, filters, date and current variant. It updates after every interaction. Reset restores the latest records supplied by the app. No task content is written to URLs, storage or logs by the prototype.
+**Group by:** Role (default), Team, Person, Topic, Responsibility, or No grouping. URL keys are `roles`, `teams`, `people`, `topics`, `responsibility`, and `none`. Grouping is shared across variant switches and applies after filtering. Empty groups are hidden; tasks without a value appear under “No role”, “No team”, etc. Context groups use the task's explicit metadata links. Multi-value tasks appear in each matching group; overview and status-header totals count unique tasks. Both layouts have collapsible groups. Dragging changes personal status only, even when dropped in another lane. No grouping gives B a single all-tasks lane and D its original flat matrix.
+
+“Inspect prototype state” renders the full in-memory task records, visible IDs, filters, grouping, group membership, date and current variant. It updates after every interaction. Reset restores the latest records supplied by the app. No task content is written to URLs, storage or logs by the prototype.
 
 ## Capture / verdict
 
@@ -38,15 +37,24 @@ Try searching, role/team filters, starring, adding a task, card details, status 
 - Entry point: `app/components/kanban-prototype.tsx`.
 - Shared switcher: `app/components/prototype-switcher.tsx`.
 - Synthetic density fixtures: `app/components/kanban-prototype-fixtures.ts`.
-- Verdict: **pending owner review**. No design has been selected for production.
+- Owner feedback: **keep B and D and iterate on both**, add Kanban below Inbox, and make swimlane grouping selectable. Round two implements that feedback; the final layout choice is still open.
 - No implementation issue was supplied; this document is the context pointer for the study.
 
 The components and fixtures are dynamically imported behind `import.meta.env.DEV`; production excludes them. Layout rules are scoped in `app/styles.css` and exist only on this throwaway branch. Once a design wins, record the verdict and branch on the implementation issue, implement the validated design properly, and leave this study off main.
 
-## Verification — 2026-12-11
+## Initial study verification — 2026-12-11
 
 - `npm test`: 89 existing tests passed across 10 files. No prototype-specific test suite added.
 - `npm run build`: TypeScript and production build passed. Prototype component/fixture strings are absent from production JavaScript.
 - Orca browser: visually reviewed all five desktop layouts at 1440 × 1000 and the mobile layout at 390 × 844. All five variants stay within the mobile document width; wide boards scroll inside their own region.
 - Checked URL switching, keyboard cycling, search, typing-arrow isolation, keyboard status-cell activation, card details, starring, synthetic drag/drop, adding a preview task, and reset. No browser console errors observed.
 - State changes survive variant switches; the source snapshot remains separate. Ready for owner comparison, with no winning design assumed.
+
+## Round two verification — 2026-12-11
+
+- `npm test`: 89 existing tests passed across 10 files.
+- `npm run build`: TypeScript and production build passed.
+- Orca browser: checked all 12 layout/grouping combinations against the rendered state. All 17 unique synthetic tasks remained represented, including unassigned groups and repeated appearances for multi-value metadata.
+- Exercised the grouping dropdown, B/D switching, matrix status changes and Tasks ↔ Kanban navigation. Confirmed Kanban follows Inbox and Tasks renders the regular list.
+- Visually reviewed both desktop layouts and mobile swimlanes. At 390 × 844, both layouts keep document width at 390px and scroll their boards internally. No browser console errors observed.
+- Fetched current `origin/main`; its new quick-connection editor change is independent of this iteration's files. The study remains on its original throwaway branch.
