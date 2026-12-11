@@ -52,7 +52,8 @@
   .dp-link-list { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 13px; }
   .dp-link-list a { display: flex; align-items: center; gap: 3px; font-size: 11px; overflow-wrap: anywhere; }
   .dp-jira-details > summary, .dp-source-fold > summary { cursor: pointer; font-size: 12px; padding: 10px 0; }
-  .dp-jira-details > summary [data-slot=badge] { margin-left: 8px; font-size: 9px; font-weight: 400; }
+  .dp-jira-heading { font-size: 12px; padding: 10px 0; }
+  .dp-jira-heading [data-slot=badge] { margin-left: 8px; font-size: 9px; font-weight: 400; }
   .dp-jira-details > section { margin-top: 12px; }
   .dp-reading { display: grid; grid-template-columns: minmax(0, 1fr) 295px; gap: 30px; max-width: 1250px; margin: 0 auto; align-items: start; }
   .dp-reading-main { min-width: 0; }

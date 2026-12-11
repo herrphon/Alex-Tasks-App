@@ -53,17 +53,20 @@ export function JiraSyncStatus({ config, snapshot, repository, compact = false }
   </div>
 }
 
-export function JiraPanel({ record, config, snapshot, markReviewed }: {
+export function JiraPanel({ record, config, snapshot, markReviewed, discussionExpanded = false, hideReviewHint = false }: {
   record: RecordFile; config: JiraConfig; snapshot?: JiraSnapshot; markReviewed: (versions: Record<string, string>) => void
+  discussionExpanded?: boolean; hideReviewHint?: boolean
 }) {
   const keys = jiraKeys(record, config)
   if (!keys.length) return null
   const entries = jiraEntries(record, config, snapshot)
   const reviews = jiraReviewVersions(entries.filter(entry => entry.version !== record.meta.jira_seen[entry.key]))
   const pending = keys.filter(key => !entries.some(entry => entry.key === key))
+  const Discussion = discussionExpanded ? 'section' : 'details'
+  const DiscussionHeading = discussionExpanded ? 'h5' : 'summary'
   return <section className="grid gap-3" aria-label="Linked Jira tickets">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Linked Jira tickets</h3>{Object.keys(reviews).length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => markReviewed(reviews)}><Check/>Mark updates reviewed</Button>}</div>
-    <p className="text-xs text-muted-foreground">Read-only source context. Marking an update reviewed takes effect when you save this task.</p>
+    {!hideReviewHint && <p className="text-xs text-muted-foreground">Read-only source context. Marking an update reviewed takes effect when you save this task.</p>}
     {pending.length > 0 && <Notice className="mb-0">{pending.join(', ')}: waiting for the next sync after this task is saved.</Notice>}
     {entries.map(entry => <Card key={entry.key} className="gap-3 py-4 shadow-none">
       <CardHeader className="gap-2 px-4">
@@ -78,9 +81,9 @@ export function JiraPanel({ record, config, snapshot, markReviewed }: {
           {entry.version !== record.meta.jira_seen[entry.key] && <div className="rounded-md bg-accent p-3 text-xs"><span className="font-medium">Review source update</span><ul className="mt-1 list-disc pl-4">{entry.changes.map(change => <li key={change}>{change}</li>)}</ul>
             {record.meta.status === 'Waiting' && <p className="mt-2">Check whether your next follow-up is still needed.</p>}
           </div>}
-          <details><summary className="cursor-pointer text-xs font-medium">Recent discussion ({entry.ticket.comments.length} of {entry.ticket.comment_total} comments)</summary>
+          <Discussion><DiscussionHeading className={`${discussionExpanded ? '' : 'cursor-pointer '}text-xs font-medium`}>Recent discussion ({entry.ticket.comments.length} of {entry.ticket.comment_total} comments)</DiscussionHeading>
             <div className="mt-3 grid gap-4">{entry.ticket.comments.slice().reverse().map(comment => <article key={comment.id} className="border-l-2 pl-3"><div className="mb-1 text-xs font-medium">{comment.author}<span className="ml-2 text-[10px] font-normal text-muted-foreground">{time(comment.created_at)}</span></div><p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">{comment.body}</p>{comment.truncated && <p className="mt-1 text-xs">Comment shortened. Open Jira for the full text.</p>}</article>)}{!entry.ticket.comments.length && <p className="text-xs text-muted-foreground">No comments.</p>}</div>
-          </details>
+          </Discussion>
         </>}
       </CardContent>
     </Card>)}
