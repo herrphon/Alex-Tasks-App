@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, Check, ChevronRight, CircleCheck, Clock3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
 import { GitHubStore, forgetConnection, persistConnection, readConnection, type Connection, type Store } from './github'
-import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, roles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
+import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, noteStatus, noteStatuses, recordStatus, roles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
 import { Checkbox } from './components/ui/checkbox'
@@ -85,17 +85,17 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, sta
   const jiraUpdate = hasJiraUpdate(record, jiraConfig, jira)
   const jiraLinks = jiraBrowseLinks(record, jiraConfig)
   const noteWithJira = meta.kind === 'note' && jiraLinkKeys(record).length > 0
-  return <article className={`task-row ${meta.status === 'Done' ? 'completed' : ''}`}>
+  return <article className={`task-row ${task && meta.status === 'Done' ? 'completed' : ''}`}>
     <span className={cn('row-kind', leadingStatus && 'shrink-0 text-[var(--status-color)]')} data-task-status={leadingStatus ? meta.status : undefined} aria-hidden="true">{leadingStatus ? <TaskStatusIcon status={meta.status} className="size-5"/> : task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
     <div className="task-content"><div className="task-heading">
       <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent" onClick={() => open(record)}><span className="task-title">{meta.title}</span></Button>
-      <div className="row-labels"><StatusBadge status={meta.status}/>
-        <TaskDates meta={meta} today={today}/>
+      <div className="row-labels"><StatusBadge status={recordStatus(meta)}/>
+        {task && <TaskDates meta={meta} today={today}/>}
         {jiraUpdate && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
         {noteWithJira && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
       </div>
     </div><div className="task-secondary">
-      <span className="task-subtitle">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span>
+      <span className="task-subtitle">{(task && meta.next_action) || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span>
       {jiraLinks.length > 0 && <div className="task-jira-links" aria-label="Linked Jira issues">{jiraLinks.map(link => <a key={link.key} href={link.url} target="_blank" rel="noreferrer" aria-label={`Open ${link.key} in Jira (new tab)`}>{link.key}</a>)}</div>}
     </div></div>
     {task && meta.status !== 'Done' && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
@@ -265,6 +265,7 @@ export default function App() {
           </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={selectPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : view === 'Topics' ? <Suspense fallback={<p role="status">Loading topic library…</p>}><TopicsLibrary records={records} state={topicState} setState={setTopicState} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open} update={(record, patch) => void update(record, patch)} busy={saving} today={today}/></Suspense> : <>
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
               {view === 'Tasks' && <Choice label="Filter by status" className="filter-choice" value={status} onValueChange={setStatus} options={['Active', 'All statuses', ...statuses]}/>}
+              {view === 'Notes' && <Choice label="Filter by note status" className="filter-choice" value={status} onValueChange={setStatus} options={[{ value: 'Active', label: query.trim() ? 'Current & archived' : 'Current notes' }, 'All statuses', ...noteStatuses]}/>}
               <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={['All roles', ...roles]}/>
               {view !== 'Teams' && <Choice label="Filter by team" className="filter-choice" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(r => r.meta.kind === 'team').map(r => ({ value: r.meta.id, label: r.meta.title }))]}/>}
             </div>
@@ -274,7 +275,7 @@ export default function App() {
             })}<Button variant="outline" className="add-entity h-auto min-h-48 flex-col gap-3 border-dashed bg-transparent text-muted-foreground" onClick={() => capture(kindFor[view as keyof typeof kindFor])}><Plus className="size-6"/><span>New {kindFor[view as keyof typeof kindFor]}</span></Button></div> : <Card className="gap-0 overflow-hidden py-0">{rows(records.filter(record => {
               if (!matches(record)) return false
               if (view === 'Inbox') return isInbox(record)
-              if (view === 'Notes') return record.meta.kind === 'note'
+              if (view === 'Notes') return record.meta.kind === 'note' && (status === 'All statuses' || status === 'Active' && (!!query.trim() || noteStatus(record.meta) !== 'Archived') || noteStatus(record.meta) === status)
               return isTask(record) && (status === 'All statuses' || status === 'Active' && record.meta.status !== 'Done' || record.meta.status === status as Status)
             }).sort((a, b) => b.meta.updated_at.localeCompare(a.meta.updated_at)), 'Nothing here yet. Capture a new item or adjust your filters.')}</Card>}
             {view === 'Tasks' && status === 'Active' && <div className="mt-6">{recentlyClosed(closed.filter(matches))}</div>}

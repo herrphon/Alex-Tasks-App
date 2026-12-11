@@ -29,6 +29,7 @@ Free-text search, unsaved captures/edits, scroll positions and temporary UI stat
 - `Topics`: a [Library view](docs/TOPICS_LIBRARY.md) with persistent pins, searchable description cards, role/team filters, and focused Overview / Tasks / Notes pages. Create linked work or edit context without losing your place.
 - `People`: searchable, collapsible team directory with person context, topics, conversation notes, and linked open tasks. Add a note directly to a person or edit their context through the document editor. An optional Email field enables Gravatar photos with initials as a fallback; image requests send only the normalized email's SHA-256 hash to Gravatar, without a referrer.
 - Task statuses: Inbox, Open, In Progress, Waiting, Done.
+- Note statuses: Draft, Filed, Archived. Drafts appear in Inbox; File note saves reviewed reference material. Archives remain searchable and linked, with their own Notes filter. Task and note statuses survive conversion independently.
 - Separate follow-up dates and deadlines, roles and context links.
 - Markdown notes and wiki, safe preview, direct GitHub editing, stale-write detection.
 - [Preview-first task and note details](docs/DETAIL_VIEW.md): compact status/responsibility controls, grouped connections, and expanded source tickets below the document.

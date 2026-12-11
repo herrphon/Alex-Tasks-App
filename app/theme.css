@@ -66,8 +66,8 @@
 
 @layer components {
   [data-task-status] { --status-color: #4b5563; --status-fill: #f3f4f6; --status-edge: #d1d5db; }
-  [data-task-status="Inbox"] { --status-color: #6b21a8; --status-fill: #faf5ff; --status-edge: #e9d5ff; }
-  [data-task-status="Open"] { --status-color: #065f46; --status-fill: #ecfdf5; --status-edge: #a7f3d0; }
+  [data-task-status="Inbox"], [data-task-status="Draft"] { --status-color: #6b21a8; --status-fill: #faf5ff; --status-edge: #e9d5ff; }
+  [data-task-status="Open"], [data-task-status="Filed"] { --status-color: #065f46; --status-fill: #ecfdf5; --status-edge: #a7f3d0; }
   [data-task-status="In Progress"] { --status-color: #1e40af; --status-fill: #eff6ff; --status-edge: #bfdbfe; }
   [data-task-status="Waiting"] { --status-color: #92400e; --status-fill: #fffbeb; --status-edge: #fde68a; }
   [data-task-status="Done"] { --status-color: #4b5563; --status-fill: #f3f4f6; --status-edge: #d1d5db; }

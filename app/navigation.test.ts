@@ -26,6 +26,15 @@ describe('portable workspace locations', () => {
     expect(await resolveLocation(await locationHash(state), records)).toEqual(state)
   })
 
+  it('restores note filters and archived record links independently from task filters', async () => {
+    const note = { ...newRecord('note', 'Archived reference'), sha: 'note-blob' }
+    note.meta.note_status = 'Archived'
+    const state = { ...workspaceLocation('Notes'), status: 'Archived', editor: editorLocation(note) }
+    expect(await resolveLocation(await locationHash(state), [note])).toEqual(state)
+    expect((await resolveLocation('#notes?status=Waiting', [note])).status).toBe('Active')
+    expect((await resolveLocation('#tasks?status=Archived', [note])).status).toBe('Active')
+  })
+
   it('uses the current kind and immutable ID for context-free links after conversion', async () => {
     const hash = `#?record=${await recordReference(task.meta.id)}`
     const converted = { ...convertRecord(task, 'note'), sha: 'converted-blob' }

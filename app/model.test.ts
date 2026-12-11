@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, agentBrief, closedTasks, connected, convertRecord, isTask, newRecord, parseRecord, pathFor, serializeRecord, todaySections } from './model'
+import { addDays, agentBrief, closedTasks, connected, convertRecord, isInbox, isTask, newRecord, noteStatus, parseRecord, pathFor, recordStatus, serializeRecord, statuses, todaySections } from './model'
 
 describe('Git-backed record contract', () => {
   it('round-trips Unicode Markdown and preserves agent-added metadata', () => {
@@ -31,6 +31,49 @@ describe('Git-backed record contract', () => {
     expect(parsed.meta.id).toBe('import-example-9')
     expect(parsed.meta.status).toBe('Waiting')
     expect(parsed.meta.source?.state).toBe('closed')
+  })
+})
+
+describe('note lifecycle', () => {
+  it.each(statuses)('reads legacy %s notes without mutating their source and persists a separate note status', status => {
+    const note = newRecord('note', 'Legacy note', 'Original source\n')
+    delete note.meta.note_status
+    note.meta.status = status
+    const original = structuredClone(note)
+    expect(noteStatus(note.meta)).toBe(status === 'Inbox' ? 'Draft' : 'Filed')
+    expect(isInbox(note)).toBe(status === 'Inbox')
+    const parsed = parseRecord(serializeRecord(note), note.path)
+    expect(parsed.meta.note_status).toBe(status === 'Inbox' ? 'Draft' : 'Filed')
+    expect(parsed.meta.status).toBe(status)
+    expect(parsed.body).toBe(note.body)
+    expect(note).toEqual(original)
+  })
+
+  it('uses only note status for Inbox, including reopening an archive', () => {
+    const note = newRecord('note', 'Reference')
+    expect(recordStatus(note.meta)).toBe('Draft')
+    expect(isInbox(note)).toBe(true)
+    note.meta.note_status = 'Filed'
+    expect(isInbox(note)).toBe(false)
+    note.meta.note_status = 'Archived'
+    expect(todaySections([note]).inbox).toEqual([])
+    note.meta.status = 'Done'
+    note.meta.note_status = 'Draft'
+    expect(isInbox(note)).toBe(true)
+    expect(recordStatus(note.meta)).toBe('Draft')
+  })
+
+  it('keeps task and note statuses independent through edits and conversion round trips', () => {
+    const task = newRecord('task', 'Follow up')
+    task.meta.status = 'Waiting'
+    const note = convertRecord(task, 'note')
+    expect(note.meta.note_status).toBe('Filed')
+    note.meta.note_status = 'Archived'
+    const restored = convertRecord(parseRecord(serializeRecord(note), note.path), 'task')
+    expect(recordStatus(restored.meta)).toBe('Waiting')
+    expect(restored.meta.note_status).toBe('Archived')
+    restored.meta.status = 'Done'
+    expect(recordStatus(convertRecord(restored, 'note').meta)).toBe('Archived')
   })
 })
 

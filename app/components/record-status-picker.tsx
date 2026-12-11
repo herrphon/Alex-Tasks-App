@@ -1,22 +1,23 @@
 import { useId, type Ref } from 'react'
 import { ArrowDown } from 'lucide-react'
-import { statuses, type Status } from '../model'
+import { type RecordStatus } from '../model'
 import { Button } from './ui/button'
 import { TaskStatusIcon } from './task-status-icon'
 
-export function RecordStatusPicker({ id, ref, status, onChange, disabled, label }: {
+export function RecordStatusPicker<T extends RecordStatus>({ id, ref, status, options, onChange, disabled, label }: {
   id: string
   ref?: Ref<HTMLElement>
-  status: Status
-  onChange: (status: Status) => void
+  status: T
+  options: readonly T[]
+  onChange: (status: T) => void
   disabled: boolean
   label: string
 }) {
   const labelId = useId()
   return <section id={id} ref={ref} className="task-status-picker" aria-labelledby={labelId}>
     <h2 id={labelId} className="task-status-heading">{label}</h2>
-    <div className="task-status-track" role="group" aria-labelledby={labelId}>
-      {statuses.map(value => <Button key={value} type="button" variant="ghost"
+    <div className="task-status-track" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="group" aria-labelledby={labelId}>
+      {options.map(value => <Button key={value} type="button" variant="ghost"
         className="task-status-option relative z-10 flex h-auto min-w-0 flex-col justify-start gap-2.5 rounded-2xl p-0 whitespace-normal hover:bg-transparent"
         data-task-status={value} aria-label={value} aria-pressed={status === value} disabled={disabled} onClick={() => onChange(value)}>
         <span className="task-status-icon"><TaskStatusIcon status={value}/></span>
@@ -27,7 +28,7 @@ export function RecordStatusPicker({ id, ref, status, onChange, disabled, label 
 }
 
 export function MobileRecordStatus({ status, disabled, targetId, onChangeRequested, label }: {
-  status: Status
+  status: RecordStatus
   disabled: boolean
   targetId: string
   onChangeRequested: () => void

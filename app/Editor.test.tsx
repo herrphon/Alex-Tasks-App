@@ -145,4 +145,30 @@ describe('preview-first task and note editor', () => {
     await click(button('Save changes'))
     expect(props.save).toHaveBeenCalledWith(expect.objectContaining({ meta: expect.objectContaining({ title: 'New capture', kind: 'task' }) }))
   })
+
+  it('shows only note statuses and files a note with its original SHA and task state intact', async () => {
+    const note = { ...convertRecord(initial, 'note'), sha: 'note-sha' }
+    note.meta.note_status = 'Draft'
+    await render({ initial: note, records: [note] })
+    expect([...container.querySelectorAll('.task-status-option')].map(element => element.textContent)).toEqual(['Draft', 'Filed', 'Archived'])
+    expect(container.querySelector('.task-status-summary')?.getAttribute('aria-label')).toContain('Note status: Draft')
+    await click(button('File note'))
+    expect(props.save).toHaveBeenCalledWith(expect.objectContaining({ sha: 'note-sha', body: initial.body, meta: expect.objectContaining({ status: 'Waiting', note_status: 'Filed', extra_context: initial.meta.extra_context }) }))
+    expect(props.close).toHaveBeenCalledOnce()
+  })
+
+  it('retains a failed File note draft and lets archived notes return to Draft', async () => {
+    const note = { ...convertRecord(initial, 'note'), sha: 'note-sha' }
+    note.meta.note_status = 'Draft'
+    await render({ initial: note, records: [note], save: vi.fn(async () => { throw new ConflictError() }) })
+    await click(button('File note'))
+    expect(props.close).not.toHaveBeenCalled()
+    expect(JSON.parse(sessionStorage.getItem(draftKey())!).meta).toMatchObject({ status: 'Waiting', note_status: 'Filed' })
+    await click(container.querySelector<HTMLButtonElement>('.task-status-option[aria-label="Archived"]')!)
+    expect(container.querySelector('.task-status-summary')?.getAttribute('aria-label')).toContain('Note status: Archived')
+    await click(container.querySelector<HTMLButtonElement>('.task-status-option[aria-label="Draft"]')!)
+    expect(button('File note')).toBeTruthy()
+    // Returning exactly to the saved record clears the now-unnecessary local draft.
+    expect(sessionStorage.getItem(draftKey())).toBeNull()
+  })
 })

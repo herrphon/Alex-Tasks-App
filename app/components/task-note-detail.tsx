@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { ArrowUpRight, BookOpen, ChevronRight, FileText, Folder, LayoutList, Link2, Star, Users } from 'lucide-react'
-import { connected, type Kind, type Meta, type RecordFile } from '../model'
+import { connected, noteStatus, noteStatuses, recordStatus, statuses, type Kind, type Meta, type RecordFile } from '../model'
 import { jiraKeys, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from '../jira'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
@@ -61,7 +61,8 @@ export function TaskNoteDetail({ record, records, update, setBody, open, isNew, 
     </div>
     <aside className="reading-rail" aria-label="Record properties and connections">
       <div className="reading-properties">
-        <RecordStatusPicker id={statusPickerId} ref={statusPicker} label={task ? 'Personal task status' : 'Note status'} status={meta.status} onChange={status => update({ status })} disabled={busy}/>
+        {task ? <RecordStatusPicker id={statusPickerId} ref={statusPicker} label="Personal task status" options={statuses} status={meta.status} onChange={status => update({ status })} disabled={busy}/>
+          : <div className="col-span-full"><RecordStatusPicker id={statusPickerId} ref={statusPicker} label="Note status" options={noteStatuses} status={noteStatus(meta)} onChange={note_status => update({ note_status })} disabled={busy}/><p className="reading-caption mt-3">{noteStatus(meta) === 'Draft' ? 'In Inbox until reviewed and filed.' : noteStatus(meta) === 'Filed' ? 'Kept as reference. Still editable.' : 'Kept in history, search and linked records.'}</p></div>}
         {task && <><ResponsibilityPicker value={meta.responsibility} onChange={responsibility => update({ responsibility })} disabled={busy}/>
           <div><span className="reading-label">Follow-up · revisit</span><InlineRecordField label="Follow-up" type="date" value={meta.follow_up ?? ''} onChange={follow_up => update({ follow_up: follow_up || null })}><span>{meta.follow_up || 'Not set'}</span></InlineRecordField></div>
           <div><span className="reading-label">Due · actual deadline</span><InlineRecordField label="Due date" type="date" value={meta.due ?? ''} onChange={due => update({ due: due || null })}><span>{meta.due || 'Not set'}</span></InlineRecordField></div></>}
@@ -74,12 +75,12 @@ export function TaskNoteDetail({ record, records, update, setBody, open, isNew, 
           {items.length ? items.map(other => {
             const incoming = ![...meta.related, ...meta.people, ...meta.teams, ...meta.topics].includes(other.meta.id)
             return <Button key={other.meta.id} type="button" variant="ghost" className="reading-relation-row h-auto w-full justify-start gap-2 whitespace-normal px-1 py-2 text-left" onClick={() => setPeek(other)}>
-              <span className={`reading-relation-icon reading-icon-${kind}`}><Icon size={14}/></span><span className="reading-relation-text">{other.meta.title}<small>{kind === 'task' ? other.meta.status : kind === 'note' ? 'Conversation & source material' : kind === 'person' ? 'Person' : kind === 'team' ? 'Team context' : 'Topic'}{incoming ? ' · links here' : ''}</small></span><ChevronRight size={13}/>
+              <span className={`reading-relation-icon reading-icon-${kind}`}><Icon size={14}/></span><span className="reading-relation-text">{other.meta.title}<small>{kind === 'task' || kind === 'note' ? recordStatus(other.meta) : kind === 'person' ? 'Person' : kind === 'team' ? 'Team context' : 'Topic'}{incoming ? ' · links here' : ''}</small></span><ChevronRight size={13}/>
             </Button>
           }) : <p className="reading-empty">No linked {label.toLowerCase()}.</p>}
         </section>
       })}</div>
     </aside>
-    <Dialog open={!!peek} onOpenChange={value => { if (!value) setPeek(null) }}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{peek?.meta.title}</DialogTitle><DialogDescription>Linked {peek?.meta.kind} · quick reference</DialogDescription></DialogHeader>{peek && <><div className="flex gap-2"><Badge variant="secondary">{peek.meta.kind}</Badge>{peek.meta.kind === 'task' && <StatusBadge status={peek.meta.status}/>}</div><MarkdownBody body={peek.body}/>{peek.meta.next_action && <p className="text-sm">Next action: {peek.meta.next_action}</p>}<Button type="button" variant="outline" onClick={() => open(peek)}>Open record<ArrowUpRight/></Button></>}</DialogContent></Dialog>
+    <Dialog open={!!peek} onOpenChange={value => { if (!value) setPeek(null) }}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{peek?.meta.title}</DialogTitle><DialogDescription>Linked {peek?.meta.kind} · quick reference</DialogDescription></DialogHeader>{peek && <><div className="flex gap-2"><Badge variant="secondary">{peek.meta.kind}</Badge>{['task', 'note'].includes(peek.meta.kind) && <StatusBadge status={recordStatus(peek.meta)}/>}</div><MarkdownBody body={peek.body}/>{peek.meta.kind === 'task' && peek.meta.next_action && <p className="text-sm">Next action: {peek.meta.next_action}</p>}<Button type="button" variant="outline" onClick={() => open(peek)}>Open record<ArrowUpRight/></Button></>}</DialogContent></Dialog>
   </div>
 }

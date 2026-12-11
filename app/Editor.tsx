@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRightLeft, BookOpen, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Users } from 'lucide-react'
-import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
+import { agentBrief, connected, isTask, newRecord, noteStatus, pathFor, recordStatus, roles, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
 import { ConflictError } from './github'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
@@ -112,11 +112,13 @@ export default function Editor({ initial, records, repository, branch, save, con
     saved.current = true
     close()
   }
-  const handleSave = async (event: FormEvent) => {
+  const handleSave = async (event: FormEvent, patch: Partial<Meta> = {}) => {
     event.preventDefault()
+    const next = { ...record, meta: { ...record.meta, ...patch, links: record.meta.links.map(link => link.trim()).filter(Boolean) } }
+    setRecord(next)
     setBusy(true); setError(''); setConflict(false)
     try {
-      await save({ ...record, meta: { ...record.meta, links: record.meta.links.map(link => link.trim()).filter(Boolean) } })
+      await save(next)
       saved.current = true
       sessionStorage.removeItem(draftKey)
       close()
@@ -198,14 +200,14 @@ export default function Editor({ initial, records, repository, branch, save, con
     if (event.key === 'Escape' && !event.defaultPrevented && !busy && !confirmation) { event.preventDefault(); close() }
   }}>
       <form onSubmit={handleSave} aria-busy={busy} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {hasStatus && <MobileRecordStatus label={statusLabel} status={meta.status} disabled={busy} targetId={statusPickerId} onChangeRequested={showStatusPicker}/>}
+        {hasStatus && <MobileRecordStatus label={statusLabel} status={recordStatus(meta)} disabled={busy} targetId={statusPickerId} onChangeRequested={showStatusPicker}/>}
         <div ref={documentScroller} inert={busy} className={`document-layout${hasStatus ? ' reading-desk-layout' : ''}`}>
           {hasStatus ? <>
             <div className="reading-toolbar"><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Workspace</Button><h2 id={headingId} ref={heading} tabIndex={-1} className="sr-only">{meta.kind} — {initial.meta.title || `New ${meta.kind}`}</h2></div>
             <TaskNoteDetail record={record} records={records} update={update} setBody={body => setRecord(current => ({ ...current, body }))} open={open}
               isNew={isNew} busy={busy} titleInput={titleInput} statusPickerId={statusPickerId} statusPicker={statusPicker} notices={notices} contextEditor={contextEditor} recordActions={recordActions} jiraConfig={jiraConfig} jira={jira}
               captureType={isNew && <Tabs value={meta.kind} onValueChange={value => setRecord(current => {
-                const kind = value as 'task' | 'note'; const nextMeta = { ...current.meta, kind, id: current.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...current, meta: nextMeta, path: pathFor(nextMeta) }
+                const kind = value as 'task' | 'note'; const nextMeta = { ...current.meta, kind, ...(kind === 'note' ? { note_status: current.meta.note_status ?? 'Draft' as const } : {}), id: current.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...current, meta: nextMeta, path: pathFor(nextMeta) }
               })}><TabsList aria-label="Capture type"><TabsTrigger value="task">Task</TabsTrigger><TabsTrigger value="note">Note</TabsTrigger></TabsList></Tabs>}/>
           </> : <>
           <article className="document-paper">
@@ -240,6 +242,7 @@ export default function Editor({ initial, records, repository, branch, save, con
         <footer className="editor-footer document-footer">
           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => dirty ? setConfirmation('discard') : discard()}>{dirty || isNew ? 'Discard draft' : 'Close'}</Button>
           <span role="status" className="ml-auto text-right text-[11px] text-muted-foreground">{repository === 'demo/workspace' ? busy ? 'Saving preview…' : dirty || isNew ? 'Unsaved preview draft' : 'In-memory preview' : busy ? 'Saving to GitHub…' : dirty || isNew ? 'Not saved to GitHub yet' : 'Saved in GitHub'}</span>
+          {meta.kind === 'note' && noteStatus(meta) === 'Draft' && <Button type="button" variant="outline" disabled={busy || movedRemotely || !meta.title.trim()} onClick={event => void handleSave(event, { note_status: 'Filed' })}>File note</Button>}
           <Button type="submit" disabled={busy || movedRemotely || !meta.title.trim()}><Save/>{busy ? 'Saving…' : 'Save changes'}</Button>
         </footer>
       </form>

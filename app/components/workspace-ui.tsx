@@ -5,7 +5,7 @@ import { Card, CardHeader } from './ui/card'
 import { Label } from './ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { cn } from '@/lib/utils'
-import { statuses, type Status } from '../model'
+import { noteStatuses, statuses, type RecordStatus } from '../model'
 import { TaskStatusIcon } from './task-status-icon'
 
 export function Field({ label, children }: { label: string; children: ReactElement<{ id?: string }> }) {
@@ -28,7 +28,7 @@ export function Choice({ value, onValueChange, options, label, id, className }: 
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  if (statuses.includes(status as Status)) return <span data-task-status={status} className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[var(--status-color)]"><TaskStatusIcon status={status as Status} className="size-3.5 shrink-0"/>{status}</span>
+  if ([...statuses, ...noteStatuses].includes(status as RecordStatus)) return <span data-task-status={status} className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[var(--status-color)]"><TaskStatusIcon status={status as RecordStatus} className="size-3.5 shrink-0"/>{status}</span>
   return <Badge variant="outline" className={cn('shrink-0 text-[11px] font-medium', {
     'border-emerald-200 bg-emerald-50 text-emerald-800': status === 'Active',
   })}>{status}</Badge>

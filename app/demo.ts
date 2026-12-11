@@ -23,7 +23,7 @@ export function demoStore(): Store {
   const conversations = ['A smaller first-day setup', 'Developer workflow catch-up', 'A useful way to share feedback'].map((title, index) => {
     const record = newRecord('note', title, 'Keep the original conversation alongside any follow-up decisions. Bring open questions to the next discussion.')
     record.meta.people = [person.meta.id]; record.meta.topics = [topic.meta.id]
-    record.meta.status = 'Open'; record.meta.created_at = `${addDays(today, -index - 1)}T12:00:00.000Z`
+    record.meta.note_status = index === 2 ? 'Archived' : 'Filed'; record.meta.created_at = `${addDays(today, -index - 1)}T12:00:00.000Z`
     return record
   })
   const review = newRecord('task', 'Review the architecture proposal', '## Outcome\nA short recommendation and the questions still worth asking.')

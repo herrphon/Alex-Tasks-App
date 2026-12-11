@@ -3,11 +3,14 @@ import { z } from 'zod'
 import type { JiraConfig, JiraSnapshot } from './jira'
 
 export const statuses = ['Inbox', 'Open', 'In Progress', 'Waiting', 'Done'] as const
+export const noteStatuses = ['Draft', 'Filed', 'Archived'] as const
 export const kinds = ['task', 'note', 'person', 'team', 'topic'] as const
 export const roles = ['Architecture', 'People Management', 'Development'] as const
 export type Kind = typeof kinds[number]
 export type ConvertibleKind = Extract<Kind, 'task' | 'note'>
 export type Status = typeof statuses[number]
+export type NoteStatus = typeof noteStatuses[number]
+export type RecordStatus = Status | NoteStatus
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const parsed = new Date(`${value}T12:00:00Z`)
@@ -24,6 +27,7 @@ export const recordSchema = z.object({
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
   status: z.enum(statuses).default('Inbox'),
+  note_status: z.enum(noteStatuses).optional(),
   focus: z.boolean().default(false),
   pinned: z.boolean().optional(),
   follow_up: date,
@@ -48,6 +52,15 @@ export type Meta = z.infer<typeof recordSchema>
 export type RecordFile = { meta: Meta; body: string; path: string; sha?: string }
 export type Snapshot = { records: RecordFile[]; warnings: string[]; commit: string; loadedAt: string; jiraConfig?: JiraConfig; jira?: JiraSnapshot }
 
+/** Legacy notes retain their Inbox membership; archiving always requires an explicit choice. */
+export function noteStatus(meta: Pick<Meta, 'status' | 'note_status'>): NoteStatus {
+  return meta.note_status ?? (meta.status === 'Inbox' ? 'Draft' : 'Filed')
+}
+
+export function recordStatus(meta: Meta): RecordStatus {
+  return meta.kind === 'note' ? noteStatus(meta) : meta.status
+}
+
 const folders: Record<Kind, string> = {
   task: 'tasks', note: 'notes', person: 'wiki/people', team: 'wiki/teams', topic: 'wiki/topics',
 }
@@ -66,18 +79,20 @@ export function parseRecord(content: string, path: string, sha?: string): Record
 
 export function serializeRecord(record: RecordFile): string {
   const meta = recordSchema.parse(record.meta)
+  if (meta.kind === 'note') meta.note_status = noteStatus(meta)
   if (pathFor(meta) !== record.path) throw new Error('Record ID, kind and path must agree')
   return `---\n${stringify(meta, { lineWidth: 0 }).trimEnd()}\n---\n\n${record.body}`
 }
 
 export function newRecord(kind: Kind = 'task', title = '', body = ''): RecordFile {
   const now = new Date().toISOString()
-  const meta = {
+  const meta: Meta = {
     schema: 1 as const, id: `${kind}-${crypto.randomUUID()}`, kind, title,
     created_at: now, updated_at: now, status: 'Inbox' as const, focus: false,
     follow_up: null, due: null, roles: [], people: [], teams: [], topics: [], links: [], related: [],
     jira_seen: {},
     responsibility: 'Do' as const, next_action: '',
+    ...(kind === 'note' ? { note_status: 'Draft' as const } : {}),
   }
   return { meta, body, path: pathFor(meta) }
 }
@@ -87,7 +102,7 @@ export function convertRecord(record: RecordFile, kind: ConvertibleKind): Record
   if (!['task', 'note'].includes(record.meta.kind) || !['task', 'note'].includes(kind)) throw new Error('Only tasks and notes can be converted.')
   if (record.meta.kind === kind) throw new Error(`This record is already a ${kind}.`)
   serializeRecord(record)
-  const meta = { ...record.meta, kind, updated_at: new Date().toISOString() }
+  const meta = { ...record.meta, kind, note_status: noteStatus(record.meta), updated_at: new Date().toISOString() }
   return { meta, body: record.body, path: pathFor(meta) }
 }
 
@@ -110,7 +125,7 @@ export function isOpen(record: RecordFile) {
 }
 
 export function isInbox(record: RecordFile) {
-  return (isTask(record) || record.meta.kind === 'note') && record.meta.status === 'Inbox'
+  return record.meta.kind === 'note' ? noteStatus(record.meta) === 'Draft' : isTask(record) && record.meta.status === 'Inbox'
 }
 
 /** Completion dates are not recorded; use the last update to order closed personal tasks. */

@@ -52,6 +52,38 @@ async function render(records: RecordFile[]) {
 }
 
 describe('Today presentation', () => {
+  it('keeps draft notes in Inbox and archived notes searchable outside the current Notes list', async () => {
+    const draft = newRecord('note', 'Draft reference')
+    const filed = newRecord('note', 'Filed reference'); filed.meta.note_status = 'Filed'
+    const archived = newRecord('note', 'Archived reference'); archived.meta.note_status = 'Archived'
+    // Task-only settings retained after conversion must not leak into note presentation.
+    filed.meta.status = 'Done'; filed.meta.due = today; filed.meta.next_action = 'Retained task action'
+    await render([draft, filed, archived])
+    expect(section('Inbox')?.textContent).toContain(draft.meta.title)
+    expect(section('Inbox')?.textContent).not.toContain(filed.meta.title)
+    expect(section('Inbox')?.textContent).not.toContain(archived.meta.title)
+    await act(async () => (container.querySelector('.nav-link:nth-child(4)') as HTMLButtonElement).click())
+    const titles = () => [...container.querySelectorAll('.task-title')].map(element => element.textContent)
+    expect(titles().sort()).toEqual([draft.meta.title, filed.meta.title].sort())
+    expect(container.querySelector('.task-row.completed')).toBeNull()
+    expect(container.querySelector('.date-tag')).toBeNull()
+    expect(container.textContent).not.toContain('Retained task action')
+    const search = container.querySelector<HTMLInputElement>('input[aria-label="Search workspace"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'Archived')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(titles()).toEqual([archived.meta.title])
+    expect(container.querySelector('.row-labels')?.textContent).toBe('Archived')
+  })
+
+  it('opens the Archived filter without including current notes', async () => {
+    window.history.replaceState(null, '', '/#notes?status=Archived')
+    const archived = newRecord('note', 'Old reference'); archived.meta.note_status = 'Archived'
+    await render([newRecord('note', 'Current draft'), archived])
+    expect([...container.querySelectorAll('.task-title')].map(element => element.textContent)).toEqual([archived.meta.title])
+  })
+
   it('renders each task once with its signals, separate counts, and a filled Inbox preview', async () => {
     const focus = updatedTask('Focused overlap')
     focus.meta.focus = true; focus.meta.follow_up = addDays(today, -2); focus.meta.due = addDays(today, -1)

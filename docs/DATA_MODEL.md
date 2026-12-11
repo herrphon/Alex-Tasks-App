@@ -41,14 +41,16 @@ IDs contain lowercase letters, numbers, hyphens and underscores, starting with a
 
 Saved `task` and `note` records can be converted in the editor. Conversion changes `kind` and moves the file to the corresponding directory in a single Git tree/commit. It preserves the existing ID, original creation time, body, links, context references and unknown metadata. Therefore an existing ID's prefix describes its original creation kind, not necessarily its current kind; for example, a converted note may live at `data/tasks/note-<UUID>.md`. New unsaved captures still receive the prefix of their selected kind.
 
-Status and task settings are retained, including focus, follow-up, deadline and Jira review versions. Those settings do not activate task views or synchronization while the record is a note. A converted Done note stays Done until explicitly reopened. `Create linked task` remains a separate action that creates another record rather than converting this one.
+Task `status`, note `note_status` and task settings are retained independently, including focus, follow-up, deadline and Jira review versions. Task settings do not activate task views or synchronization while the record is a note. When no note status exists, conversion initializes it as Draft for Inbox or Filed otherwise. Converting back restores the retained task status, including Done; filing or archiving a note never completes a task. `Create linked task` remains a separate action that creates another record rather than converting this one.
 
 Conversion verifies the original blob SHA and destination, then updates the branch without force. A stale file, occupied destination or competing push prevents publication and keeps the draft available for reconciliation.
 
 ## Fields and semantics
 
 - Required: `schema`, `id`, `kind`, `title`, `created_at`, `updated_at`. Timestamps are ISO UTC strings. Titles are 1–300 characters.
-- `status`: `Inbox`, `Open`, `In Progress`, `Waiting`, `Done`. Notes use `Inbox` until reviewed; set `Open` or `Done` to file them. Wiki entries do not appear in task lists.
+- `status`: task status: `Inbox`, `Open`, `In Progress`, `Waiting`, `Done`. Retained but inactive on notes. Wiki entries do not appear in task lists.
+- `note_status`: `Draft`, `Filed`, `Archived`. New notes default to Draft, appearing in both Inbox and Notes. Filed notes are reviewed reference material and remain editable. Archived notes are hidden from the default Notes list, but remain available through the Archived/All statuses filters, text search, and existing links. Searching with the default filter includes archived notes; an explicit status filter still applies. Any note can return to any state. **File note** saves the note as Filed and clears it from Inbox.
+- Legacy notes without `note_status` read as Draft when `status` is Inbox (including the schema default), or Filed for any other task status. Nothing is automatically archived. Saving a note writes its resolved `note_status`; reading does not rewrite files. Both status fields survive conversion round trips.
 - `focus`: independent of status. Completed tasks never appear in Today.
 - `pinned`: optional boolean, used by the Topics library to keep frequently visited topics on a pinned shelf. Saved with the topic in GitHub; absent means unpinned. Independent of task Focus and status.
 - `follow_up`: local calendar date to bring work back to attention. Due and overdue follow-ups stay visible until deliberately moved or cleared.

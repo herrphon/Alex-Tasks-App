@@ -1,4 +1,4 @@
-import { roles, statuses, type Kind, type RecordFile } from './model'
+import { noteStatuses, roles, statuses, type Kind, type RecordFile } from './model'
 
 export const views = ['Today', 'Inbox', 'Tasks', 'Notes', 'People', 'Teams', 'Topics'] as const
 export type View = typeof views[number]
@@ -31,7 +31,7 @@ export async function recordReference(id: string): Promise<string> {
 
 export async function locationHash(state: WorkspaceLocation): Promise<string> {
   const params = new URLSearchParams()
-  if (state.view === 'Tasks' && state.status !== 'Active') params.set('status', state.status)
+  if (['Tasks', 'Notes'].includes(state.view) && state.status !== 'Active') params.set('status', state.status)
   if (state.view !== 'Today' && state.role !== 'All roles') params.set('role', state.role)
   if (!['Today', 'Teams'].includes(state.view) && state.team !== 'All teams') params.set('team', await recordReference(state.team))
   if (state.view === 'People' && state.selectedPerson) params.set('person', await recordReference(state.selectedPerson))
@@ -59,6 +59,7 @@ export async function resolveLocation(hash: string, records: RecordFile[]): Prom
   const status = params.get('status')
   const role = params.get('role')
   if (state.view === 'Tasks' && status && ['Active', 'All statuses', ...statuses].includes(status)) state.status = status
+  if (state.view === 'Notes' && status && ['Active', 'All statuses', ...noteStatuses].includes(status)) state.status = status
   if (state.view !== 'Today' && role && ['All roles', ...roles].includes(role)) state.role = role
   if (!['Today', 'Teams'].includes(state.view) && params.has('team')) {
     const team = references.get(params.get('team')!)
