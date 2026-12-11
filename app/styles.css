@@ -56,12 +56,14 @@
   .dp-jira-details > section { margin-top: 12px; }
   .dp-reading { display: grid; grid-template-columns: minmax(0, 1fr) 295px; gap: 30px; max-width: 1250px; margin: 0 auto; align-items: start; }
   .dp-sheet { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 34px; min-width: 0; }
+  .dp-sheet .dp-heading { position: relative; padding-right: 30px; }
+  .dp-sheet .dp-kind-line { position: absolute; top: 0; right: 0; margin: 0; }
+  .dp-sheet .dp-section-line { justify-content: flex-end; }
   .dp-rail { min-width: 0; padding: 6px 0; }
-  .dp-rail > section:first-child { padding: 0 0 22px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .dp-rail > section:first-child { margin-bottom: 24px; }
   .dp-rail .dp-properties { grid-template-columns: 1fr 1fr; }
   .dp-rail .dp-properties > div:last-child { grid-column: 1 / -1; }
-  .dp-rail .task-status-picker { grid-column: 1 / -1; min-width: 0; padding-bottom: 12px; }
-  .dp-rail .task-status-picker:first-child { border-bottom: 0; padding-bottom: 0; }
+  .dp-rail .task-status-picker { grid-column: 1 / -1; min-width: 0; border-bottom: 0; padding-bottom: 0; }
   .dp-rail .task-status-heading { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   .dp-rail .task-status-track::before { height: 26px; }
   .dp-rail .task-status-icon { width: 26px; height: 26px; }
