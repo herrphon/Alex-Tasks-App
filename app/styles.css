@@ -59,9 +59,12 @@
   .prototype-subtitle-links .prototype-jira-link svg { display: none; }
   .prototype-split-content { flex: 1; min-width: 0; display: grid; gap: 7px; }
   .prototype-split-heading { display: flex; align-items: baseline; gap: 8px 18px; }
-  .prototype-split-heading .prototype-key-group { justify-content: flex-end; max-width: 45%; }
+  .prototype-split-heading .row-labels { flex-shrink: 0; max-width: 45%; margin: 0; }
   .prototype-split-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 12px; }
-  .prototype-split-meta .row-labels { max-width: none; margin: 0; }
+  .prototype-split-meta > .task-subtitle { flex: 1; min-width: 0; }
+  .prototype-split-meta .prototype-key-group { justify-content: flex-end; max-width: 45%; }
+  .prototype-variant-D .prototype-jira-link { color: var(--muted-foreground); font-weight: 400; }
+  .prototype-variant-D .prototype-jira-link svg { display: none; }
   .prototype-variant-D > .row-kind, .prototype-variant-D > .focus-button, .prototype-variant-E > .row-kind, .prototype-variant-E > .focus-button { align-self: flex-start; }
   .prototype-issue-tree { display: grid; gap: 6px; margin: 4px 0 0 3px; border-left: 1px solid var(--border); }
   .prototype-issue-tree .prototype-jira-link { position: relative; margin-left: 14px; font-weight: 400; }
@@ -74,7 +77,9 @@
     .prototype-subject-block { flex-basis: calc(100% - 85px); }
     .prototype-variant-D { flex-wrap: nowrap; }
     .prototype-split-heading { flex-direction: column; align-items: flex-start; gap: 5px; }
-    .prototype-split-heading .prototype-key-group { justify-content: flex-start; max-width: 100%; }
+    .prototype-split-heading .row-labels { justify-content: flex-start; max-width: 100%; }
+    .prototype-split-meta { flex-direction: column; align-items: flex-start; }
+    .prototype-split-meta .prototype-key-group { justify-content: flex-start; max-width: 100%; }
     .prototype-switcher { bottom: 76px; }
   }
   .task-title { font-size: 13px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }

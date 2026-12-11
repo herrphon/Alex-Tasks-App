@@ -8,7 +8,7 @@ The existing Today, Tasks, Inbox and Notes lists host five round-two variants:
 - **A — Trailing badges:** the subject comes first, followed by compact key badges; clicking opens personal task details.
 - **B — Second column:** the subject comes first, then a dedicated aligned Jira column, then status. On mobile, keys move below the subject.
 - **C — Quiet subtitle:** understated Jira links share the secondary line with the next action.
-- **D — Split heading:** subject and right-aligned links share a full-width top row; next action and status sit beneath.
+- **D — Grey keys · status first (refined):** subject and status on top; next action and right-aligned grey keys below. Keys use C's quiet typography and remain grey on hover.
 - **E — Linked issue tree:** a small indented issue list branches from the subject and next action.
 
 Use the floating arrows or Left/Right keys. The URL's `variant` parameter is reload-stable.
@@ -23,7 +23,15 @@ Round-one feedback: owner likes A and B, with the subject before the keys in bot
 The separate footer in C felt off. Round two improves A and B and replaces C with three
 new structures (C–E). Preferred final design is pending owner review.
 
-Round one is preserved in commit `8d05e20`. The current branch contains round two.
+Latest feedback combines C's grey keys with D's right-aligned placement, moving status
+to the top. Variant D now previews this combination, with status above keys on mobile too.
+
+Round one is preserved in commit `8d05e20`, round two in `048baab`.
+The current branch contains the refined D for review.
+
+Refined D verification: 64 tests pass and production build passes. Desktop and 390px
+mobile preview inspected; linked keys stay muted grey, status appears above keys,
+and neither layout has horizontal page overflow.
 
 Primary source: branch `a-alexander-vonrenteln_ADVNTST/prototype-jira-overview`.
 No implementation issue was supplied. Keep this branch as the experiment; promote only

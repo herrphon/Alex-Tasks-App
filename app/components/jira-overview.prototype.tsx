@@ -11,12 +11,12 @@ import { TaskStatusIcon } from './task-status-icon'
 
 const variants = ['A', 'B', 'C', 'D', 'E'] as const
 type Variant = typeof variants[number]
-const names = { A: 'Trailing badges', B: 'Second column', C: 'Quiet subtitle', D: 'Split heading', E: 'Linked issue tree' }
+const names = { A: 'Trailing badges', B: 'Second column', C: 'Quiet subtitle', D: 'Grey keys · status first', E: 'Linked issue tree' }
 const descriptions = {
   A: 'Subject first, then compact key badges. Click to open task details.',
   B: 'Subject on the left, Jira links in the next column.',
   C: 'Quiet Jira links below the subject, alongside the next action.',
-  D: 'Subject and keys share a full-width heading; status sits below.',
+  D: 'Subject and status on top. Next action and quiet grey Jira keys below.',
   E: 'Linked issues branch from the subject as a small, indented list.',
 }
 function current(): Variant {
@@ -57,7 +57,7 @@ export function VariantC({ keys, title, content, labels, icon, focus, links, ope
   </div>{labels}{focus}</>
 }
 export function VariantD({ keys, title, content, labels, icon, focus, links, open }: LayoutProps) {
-  return <>{icon}<div className="prototype-split-content"><div className="prototype-split-heading"><Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent" onClick={open}><span className="task-title">{title}</span></Button>{keys.length > 0 && <div className="prototype-key-group">{links}</div>}</div><div className="prototype-split-meta">{content}{labels}</div></div>{focus}</>
+  return <>{icon}<div className="prototype-split-content"><div className="prototype-split-heading"><Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent" onClick={open}><span className="task-title">{title}</span></Button>{labels}</div><div className="prototype-split-meta">{content}{keys.length > 0 && <div className="prototype-key-group">{links}</div>}</div></div>{focus}</>
 }
 export function VariantE({ keys, title, content, labels, icon, focus, links, open }: LayoutProps) {
   return <>{icon}<div className="prototype-subject-block"><Button variant="ghost" className="h-auto max-w-full flex-col items-start gap-1 whitespace-normal p-0 text-left hover:bg-transparent" onClick={open}><span className="task-title">{title}</span>{content}</Button>
