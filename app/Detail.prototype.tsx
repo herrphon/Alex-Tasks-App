@@ -1,7 +1,7 @@
 // THROWAWAY: five task/note detail variants on the existing workspace route, ?demo&variant=A–E.
 // Question: how should preview-first editing and grouped relationships change the detail view?
 // All edits stay in component memory. No real save, conversion, or source acknowledgement calls.
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronRight, FileText, Folder, LayoutList, Link2, Pencil, Star, Users } from 'lucide-react'
 import type { Props } from './Editor'
 import Editor, { MarkdownBody } from './Editor'
@@ -14,6 +14,8 @@ import { Card } from './components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './components/ui/dialog'
 import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs'
 import { StatusBadge } from './components/workspace-ui'
+import { RecordStatusPicker } from './components/record-status-picker'
+import { ResponsibilityPicker } from './components/responsibility-picker'
 import { JiraPanel } from './components/jira-panel'
 import { PrototypeSwitcher, detailVariants, type VariantKey } from './components/PrototypeSwitcher'
 
@@ -80,6 +82,7 @@ function DetailStudy({ initial, records, open, close, jiraConfig, jira }: Props)
   const [active, setActive] = useState<string | null>(null)
   const [peek, setPeek] = useState<RecordFile | null>(null)
   const [epoch, setEpoch] = useState(0)
+  const statusPickerId = useId()
   const meta = record.meta
   const task = meta.kind === 'task'
   const related = records.filter(other => other.meta.id !== meta.id && connected(record, other))
@@ -96,8 +99,13 @@ function DetailStudy({ initial, records, open, close, jiraConfig, jira }: Props)
   }, [])
   const field = (label: string, value: string, onChange: (value: string) => void, extra: Partial<Parameters<typeof InlineField>[0]> = {}) =>
     <InlineField label={label} value={value} onChange={onChange} onActive={setActive} {...extra}/>
-  const properties = <div className="dp-properties"><div><span className="dp-label">{task ? 'Personal status' : 'Note status'}</span>{field('Status', meta.status, value => update({ status: value as Meta['status'] }), { options: statuses })}</div>
-    {task && <><div><span className="dp-label">Responsibility</span>{field('Responsibility', meta.responsibility, value => update({ responsibility: value as Meta['responsibility'] }), { options: ['Do', 'Follow up', 'Observe'] })}</div><div><span className="dp-label">Follow-up · revisit</span>{field('Follow-up', meta.follow_up ?? '', value => update({ follow_up: value || null }), { type: 'date' })}</div><div><span className="dp-label">Due · actual deadline</span>{field('Due date', meta.due ?? '', value => update({ due: value || null }), { type: 'date' })}</div></>}
+  const properties = <div className="dp-properties">{variant === 'A'
+    ? <RecordStatusPicker id={statusPickerId} label={task ? 'Personal status' : 'Note status'} status={meta.status} onChange={status => update({ status })} disabled={false}/>
+    : <div><span className="dp-label">{task ? 'Personal status' : 'Note status'}</span>{field('Status', meta.status, value => update({ status: value as Meta['status'] }), { options: statuses })}</div>}
+    {task && <>{variant === 'A'
+      ? <ResponsibilityPicker value={meta.responsibility} onChange={responsibility => update({ responsibility })} disabled={false}/>
+      : <div><span className="dp-label">Responsibility</span>{field('Responsibility', meta.responsibility, value => update({ responsibility: value as Meta['responsibility'] }), { options: ['Do', 'Follow up', 'Observe'] })}</div>}
+      <div><span className="dp-label">Follow-up · revisit</span>{field('Follow-up', meta.follow_up ?? '', value => update({ follow_up: value || null }), { type: 'date' })}</div><div><span className="dp-label">Due · actual deadline</span>{field('Due date', meta.due ?? '', value => update({ due: value || null }), { type: 'date' })}</div></>}
     <div><span className="dp-label">My roles</span><div className="dp-role-list">{meta.roles.length ? meta.roles.map(role => <Badge variant="secondary" key={role}>{role}</Badge>) : <span className="dp-caption">No role assigned</span>}</div></div></div>
   const heading = <header className="dp-heading"><div className="dp-kind-line"><span className="eyebrow">{task ? 'Task' : 'Note'} / Personal workspace</span><StatusBadge status={meta.status}/>{task && <Button variant="ghost" size="icon-sm" aria-label="Keep in Focus" aria-pressed={meta.focus} onClick={() => update({ focus: !meta.focus })}><Star size={16} fill={meta.focus ? 'currentColor' : 'none'}/></Button>}</div>{field('Title', meta.title, title => update({ title }), { title: true, multiline: true })}<p className="dp-caption">{task ? 'Your next step, with the context to take it.' : 'Original thinking, conversations, and useful context.'}</p></header>
   const action = task && <section className="dp-next-action"><span className="dp-label"><ArrowUpRight size={14}/> Next action</span>{field('Next action', meta.next_action, next_action => update({ next_action }))}</section>

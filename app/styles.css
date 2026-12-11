@@ -60,6 +60,7 @@
   .dp-rail > section:first-child { padding: 0 0 22px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
   .dp-rail .dp-properties { grid-template-columns: 1fr 1fr; }
   .dp-rail .dp-properties > div:last-child { grid-column: 1 / -1; }
+  .dp-rail .task-status-picker { grid-column: 1 / -1; min-width: 0; }
   .dp-rail h2 { font-size: 13px; }
   .dp-brief { max-width: 1180px; margin: 0 auto; }
   .dp-brief > .dp-heading { max-width: 900px; }
@@ -317,7 +318,7 @@
   .document-property-fields { display: grid; gap: 22px; }
   .document-property-fields input { min-width: 0; width: 100%; }
   .task-status-picker { border-bottom: 1px solid var(--border); padding-bottom: 23px; }
-  .document-properties .task-status-heading { margin-bottom: 20px; font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 600; color: var(--muted-foreground); }
+  .document-properties .task-status-heading, .dp-rail .task-status-heading { margin-bottom: 20px; font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 600; color: var(--muted-foreground); }
   .task-status-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; padding-top: 4px; }
   .responsibility-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   [data-responsibility] { --status-color: var(--primary); --status-edge: var(--ring); }
