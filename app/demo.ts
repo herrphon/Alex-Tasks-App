@@ -61,6 +61,23 @@ export function demoStore(): Store {
   libraryTopics[3].meta.roles = ['People Management']
   libraryTopics[5].meta.teams = [product.meta.id]
   libraryTopics[0].meta.related = [followUp.meta.id, check.meta.id, note.meta.id, topic.meta.id]
+  // Richer synthetic detail-view specimens, only when the throwaway prototype is requested.
+  if (new URLSearchParams(location.search).has('variant')) {
+    followUp.meta.id = 'prototype-task'; followUp.path = 'data/tasks/prototype-task.md'
+    note.meta.id = 'prototype-note'; note.path = 'data/notes/prototype-note.md'
+    followUp.meta.title = 'Unblock the shared development environment'
+    followUp.meta.roles = ['Architecture']; followUp.meta.people = [person.meta.id, robin.meta.id]
+    followUp.meta.topics = [topic.meta.id]; followUp.meta.related = [note.meta.id, review.meta.id, completed.meta.id]
+    followUp.meta.next_action = 'Ask Sam to confirm access before the next team check-in'
+    followUp.meta.links.push('https://example.com/decisions/shared-environment')
+    followUp.body = '## Why this matters\n\nThe team needs a **shared environment** to try the new setup without disrupting day-to-day work. The request is with the service desk; our next step is to confirm access.\n\n### What we know\n\n- The initial configuration has been agreed.\n- The missing details were sent to the service desk.\n- Access still needs to be verified by the team.\n\n> Keep the first trial small: one workflow, two people, clear feedback.\n\n### Next conversation\n\n- [x] Share the configuration notes\n- [ ] Confirm who will run the first trial\n- [ ] Capture any remaining access gaps\n\n### Original observation\n\nA shared starting point could make onboarding easier. Revisit the setup guide after the first trial.'
+    note.meta.title = 'A simpler starting point for the team'
+    note.meta.status = 'Open'; note.meta.people = [person.meta.id, robin.meta.id]; note.meta.topics = [topic.meta.id]
+    note.meta.roles = ['People Management']; note.meta.related = [review.meta.id, conversations[0].meta.id]
+    note.body = '## The conversation\n\nWe talked about the small points of friction in the **first-day experience**. Most of the time goes into understanding the setup, rather than doing the first useful piece of work.\n\n> “It would help to have one starting point we know is working.”\n\n### Ideas worth keeping\n\n- Start with a shared environment and a short walkthrough.\n- Keep the setup guide close to the actual workflow.\n- Ask a new team member to describe what was unclear.\n\n### Open question\n\nHow much should be preconfigured, and what is valuable to learn by doing?\n\n### Follow-on context\n\nThe environment request is tracked as a separate task. These notes preserve the original conversation; they are not a commitment or a deadline.'
+    // One incoming-only link demonstrates that reciprocal edits are unnecessary.
+    check.meta.related = [followUp.meta.id]
+  }
   let records = [team, person, topic, ...libraryTopics, product, robin, casey, morgan, ...conversations, review, followUp, conversation, check, note, idea, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
   const now = new Date().toISOString()
   const jiraConfig = jiraConfigSchema.parse({ schema: 1, base_url: 'https://jira.example.test' })

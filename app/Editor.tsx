@@ -29,7 +29,7 @@ export function MarkdownBody({ body }: { body: string }) {
   }}>{body || '*No notes yet.*'}</Markdown></div>
 }
 
-type Props = {
+export type Props = {
   initial: RecordFile
   records: RecordFile[]
   repository: string

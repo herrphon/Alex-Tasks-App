@@ -17,7 +17,8 @@ import { useWorkspaceNavigation } from './use-workspace-navigation'
 import type { View } from './navigation'
 import { initialTopicLibraryState } from './topics'
 
-const Editor = lazy(() => import('./Editor'))
+const Editor = lazy(() => import.meta.env.DEV && new URLSearchParams(location.search).has('demo') && new URLSearchParams(location.search).has('variant')
+  ? import('./Detail.prototype') : import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
 const TopicsLibrary = lazy(() => import('./components/topics-library'))
 const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
