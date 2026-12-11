@@ -21,6 +21,8 @@ const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
 const TopicsLibrary = lazy(() => import('./components/topics-library'))
 const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
+const kanbanPrototype = import.meta.env.DEV && new URLSearchParams(location.search).get('prototype') === 'kanban'
+const KanbanPrototype = import.meta.env.DEV ? lazy(() => import('./components/kanban-prototype')) : null
 
 const navigation = [
   { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
@@ -163,9 +165,9 @@ export default function App() {
   useEffect(() => {
     // The demo module contains only synthetic data and is excluded from production builds.
     if (import.meta.env.DEV && demoMode) {
-      void import('./demo').then(({ demoStore }) => {
+      void (kanbanPrototype ? import('./components/kanban-prototype-fixtures').then(module => module.kanbanDemoStore()) : import('./demo').then(module => module.demoStore())).then(previewStore => {
         setConnection({ repository: 'demo/workspace', branch: 'main', token: '', remember: false })
-        setStore(demoStore())
+        setStore(previewStore)
       })
     }
   }, [])
@@ -240,13 +242,14 @@ export default function App() {
         close={() => close(editor)}
         open={next => openFromEditor(editor, next)}
         isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
-      <main className="main-content"><div className="page-heading"><div>{view === 'Today' && <span className="eyebrow">{date}</span>}<h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New Note' : view === 'Tasks' ? 'New Task' : 'Quick Capture'}</Button></div>
-        {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
+      <main className={cn('main-content', kanbanPrototype && view === 'Tasks' && 'kanban-prototype-host')}>
+        {!(kanbanPrototype && view === 'Tasks') && <div className="page-heading"><div>{view === 'Today' && <span className="eyebrow">{date}</span>}<h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New Note' : view === 'Tasks' ? 'New Task' : 'Quick Capture'}</Button></div>}
+        {connection.repository === 'demo/workspace' && !(kanbanPrototype && view === 'Tasks') && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
-          {view === 'Today' ? <>
+          {view === 'Tasks' && kanbanPrototype && KanbanPrototype ? <Suspense fallback={<p role="status">Loading board prototypes…</p>}><KanbanPrototype records={records} today={today} synthetic={demoMode}/></Suspense> : view === 'Today' ? <>
             <div className="daily-overview"><div><span className="overview-number">{sections.totals.focus}</span><span>in focus</span></div><div><span className="overview-number">{sections.totals.followUps}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => navigate('Tasks', 'Waiting')}>waiting on others <ArrowRight/></Button></div>{!snapshot.jiraConfig && <p>One next step at a time.</p>}</div>
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
@@ -284,6 +287,6 @@ export default function App() {
       </main><footer className="workspace-footer"><span>Stored in GitHub · Yours to keep.</span></footer></>}
     </div>
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
-    {!editor && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
+    {!editor && !(kanbanPrototype && view === 'Tasks') && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
   </div>
 }
