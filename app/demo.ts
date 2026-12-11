@@ -28,6 +28,7 @@ export function demoStore(): Store {
   })
   const review = newRecord('task', 'Review the architecture proposal', '## Outcome\nA short recommendation and the questions still worth asking.')
   review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['Architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
+  review.meta.links = ['https://jira.example.test/browse/DEMO-42', 'https://jira.example.test/browse/PLATFORM-128']
   const followUp = newRecord('task', 'Follow up on the environment request', 'Waiting for an answer from the service desk.')
   followUp.meta = { ...followUp.meta, status: 'Waiting', responsibility: 'Follow up', follow_up: addDays(today, -1), teams: [team.meta.id], next_action: 'Ask whether the missing details are enough' }
   followUp.meta.links = ['https://jira.example.test/browse/DEMO-1']
@@ -35,6 +36,7 @@ export function demoStore(): Store {
   conversation.meta = { ...conversation.meta, status: 'Open', focus: true, people: [person.meta.id], roles: ['People Management'], next_action: 'Collect the talking points', due: addDays(today, 2) }
   const check = newRecord('task', 'Check the new build workflow', 'Compare the before and after timings.')
   check.meta = { ...check.meta, status: 'Open', roles: ['Development'], due: today, teams: [team.meta.id] }
+  check.meta.links = ['https://jira.example.test/browse/BUILD-907']
   const note = newRecord('note', 'Notes from the platform catch-up', 'A useful question about simplifying local setup. Revisit with the team.')
   note.meta.teams = [team.meta.id]
   note.meta.links = ['https://jira.example.test/browse/DEMO-1']
@@ -43,6 +45,7 @@ export function demoStore(): Store {
   completed.meta.status = 'Done'
   completed.meta.teams = [team.meta.id]
   completed.meta.topics = [topic.meta.id]
+  completed.meta.links = ['https://jira.example.test/browse/DEMO-18']
   const libraryTopics = [
     newRecord('topic', 'Build reliability', '## A dependable path to delivery\n\nKeep feedback fast and failures understandable.\n\n- Compare recurring failures\n- Document useful recovery steps\n\nOriginal observations stay in connected notes.'),
     newRecord('topic', 'Service ownership'),

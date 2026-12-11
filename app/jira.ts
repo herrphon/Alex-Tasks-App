@@ -65,9 +65,9 @@ export const jiraSnapshotSchema = z.object({
 export type JiraSnapshot = z.infer<typeof jiraSnapshotSchema>
 
 /** Recognize browse links independently of whether the containing record is synced. */
-export function jiraLinkKeys(record: RecordFile, config?: JiraConfig): string[] {
+export function jiraBrowseLinks(record: RecordFile, config?: JiraConfig): { key: string; url: string }[] {
   const base = config ? new URL(`${config.base_url}/`) : undefined
-  const keys = record.meta.links.flatMap(link => {
+  const links = record.meta.links.flatMap(link => {
     try {
       const url = new URL(link)
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return []
@@ -75,10 +75,16 @@ export function jiraLinkKeys(record: RecordFile, config?: JiraConfig): string[] 
       if (base && (url.origin !== base.origin || !url.pathname.startsWith(browsePath!))) return []
       const key = browsePath ? url.pathname.slice(browsePath.length).replace(/\/$/, '') : url.pathname.match(/\/browse\/([^/]+)\/?$/)?.[1]
       const parsed = jiraKeySchema.safeParse(key)
-      return parsed.success ? [parsed.data] : []
+      return parsed.success ? [{ key: parsed.data, url: url.href }] : []
     } catch { return [] }
   })
-  return [...new Set(keys)].sort()
+  const unique = new Map<string, { key: string; url: string }>()
+  for (const link of links) if (!unique.has(link.key)) unique.set(link.key, link)
+  return [...unique.keys()].sort().map(key => unique.get(key)!)
+}
+
+export function jiraLinkKeys(record: RecordFile, config?: JiraConfig): string[] {
+  return jiraBrowseLinks(record, config).map(link => link.key)
 }
 
 /** Only explicit browse links on eligible tasks select tickets for synchronization. */

@@ -43,12 +43,19 @@
   .jira-overview-status { margin-left: auto; max-width: 100%; }
   .today-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 24px; align-items: start; }
   .today-primary, .today-secondary { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-  .task-row { display: flex; align-items: center; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
+  .task-row { display: flex; align-items: flex-start; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
   .task-row:last-child { border-bottom: 0; }
+  .task-content { flex: 1; min-width: 0; display: grid; gap: 7px; }
+  .task-heading { display: flex; align-items: baseline; gap: 8px 18px; }
+  .task-secondary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 12px; }
+  .task-secondary > .task-subtitle { flex: 1; min-width: 0; }
+  .task-jira-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; max-width: 45%; }
+  .task-jira-links a { color: var(--muted-foreground); font: 400 11px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; }
+  .task-jira-links a:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 2px; }
   .task-title { font-size: 13px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
   .task-subtitle { font-size: 11px; font-weight: 400; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .completed .task-title { text-decoration: line-through; color: var(--muted-foreground); }
-  .row-labels { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; max-width: 160px; }
+  .row-labels { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; max-width: 45%; }
   .date-tag { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
   .date-tag.overdue { color: #a15c28; }
   .row-kind { padding: 6px; display: flex; color: var(--muted-foreground); }
@@ -221,8 +228,11 @@
     .daily-overview > div > span:not(.overview-number) { font-size: 11px; }
     .jira-overview-status { flex-basis: 100%; display: flex; justify-content: flex-end; }
     .today-layout { gap: 18px; } .today-primary { gap: 17px; } .today-secondary { display: flex; gap: 17px; }
-    .task-row { padding: 14px 10px; gap: 7px; flex-wrap: wrap; }
-    .row-labels { order: 4; margin-left: 39px; max-width: 100%; justify-content: flex-start; } .focus-button { margin-left: auto; }
+    .task-row { padding: 14px 10px; gap: 7px; }
+    .task-heading { flex-direction: column; align-items: flex-start; gap: 5px; }
+    .task-secondary { flex-direction: column; align-items: flex-start; }
+    .task-jira-links, .row-labels { max-width: 100%; justify-content: flex-start; }
+    .focus-button { margin-left: auto; }
     .empty { padding: 22px 17px; } .quiet-card { display: none; }
     .workspace-footer { margin: 0 18px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 9px; }
     .mobile-capture { position: fixed; display: flex; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 6; }

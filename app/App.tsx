@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './com
 import { Badge } from './components/ui/badge'
 import { Choice, Field, Notice, Section, StatusBadge } from './components/workspace-ui'
 import { cn } from './lib/utils'
-import { hasJiraUpdate, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
+import { hasJiraUpdate, jiraBrowseLinks, jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
 import { JiraSyncStatus } from './components/jira-panel'
 import { TaskStatusIcon } from './components/task-status-icon'
 import { useWorkspaceNavigation } from './use-workspace-navigation'
@@ -78,19 +78,22 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, sta
   const task = isTask(record)
   const leadingStatus = statusFirst && task
   const jiraUpdate = hasJiraUpdate(record, jiraConfig, jira)
+  const jiraLinks = jiraBrowseLinks(record, jiraConfig)
   const noteWithJira = meta.kind === 'note' && jiraLinkKeys(record).length > 0
   return <article className={`task-row ${meta.status === 'Done' ? 'completed' : ''}`}>
     <span className={cn('row-kind', leadingStatus && 'shrink-0 text-[var(--status-color)]')} data-task-status={leadingStatus ? meta.status : undefined} aria-hidden="true">{leadingStatus ? <TaskStatusIcon status={meta.status} className="size-5"/> : task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
-    <Button variant="ghost" className="task-content h-auto min-w-0 flex-1 flex-col items-start gap-1 whitespace-normal p-0 text-left hover:bg-transparent max-[760px]:basis-[calc(100%-85px)]" onClick={() => open(record)}><span className="task-title">{meta.title}</span><span className="flex max-w-full items-baseline gap-1.5">
-      {leadingStatus && <span data-task-status={meta.status} className="shrink-0 text-[11px] font-medium text-[var(--status-color)]">{meta.status}<span aria-hidden="true" className="ml-1.5 text-muted-foreground">·</span></span>}
-      <span className="task-subtitle min-w-0">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span>
-    </span></Button>
-    {(meta.follow_up || meta.due || !leadingStatus || jiraUpdate || noteWithJira) && <div className="row-labels">{meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
-      {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
-      {!leadingStatus && <StatusBadge status={meta.status}/>}
-      {jiraUpdate && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
-      {noteWithJira && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
-    </div>}
+    <div className="task-content"><div className="task-heading">
+      <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent" onClick={() => open(record)}><span className="task-title">{meta.title}</span></Button>
+      <div className="row-labels"><StatusBadge status={meta.status}/>
+        {meta.follow_up && <span className={`date-tag ${meta.follow_up < today && meta.status !== 'Done' ? 'overdue' : ''}`} title="Follow-up"><Clock3 size={12}/> {dateLabel(meta.follow_up, today)}</span>}
+        {meta.due && <span className={`date-tag ${meta.due < today && meta.status !== 'Done' ? 'overdue' : ''}`}>Due {dateLabel(meta.due, today)}</span>}
+        {jiraUpdate && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
+        {noteWithJira && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
+      </div>
+    </div><div className="task-secondary">
+      <span className="task-subtitle">{meta.next_action || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span>
+      {jiraLinks.length > 0 && <div className="task-jira-links" aria-label="Linked Jira issues">{jiraLinks.map(link => <a key={link.key} href={link.url} target="_blank" rel="noreferrer" aria-label={`Open ${link.key} in Jira (new tab)`}>{link.key}</a>)}</div>}
+    </div></div>
     {task && meta.status !== 'Done' && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
   </article>
 }

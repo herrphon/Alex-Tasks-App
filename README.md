@@ -37,6 +37,8 @@ Free-text search, unsaved captures/edits, scroll positions and temporary UI stat
 
 Read-only Jira Data Center synchronization is available through a workflow in the private data repository. It tracks explicit Jira browse links on open personal tasks, shows recent comments and source changes, and leaves personal statuses and follow-ups untouched. See [Jira setup](docs/JIRA_SYNC.md). Recurring tasks remain the next increment.
 
+Overview task rows show the subject and personal status on top, with the next action and muted grey Jira keys below. Keys open the original linked ticket in a new tab and remain visible before synchronization, on notes, and on closed tasks. With Jira configured, only links to that instance are shown. On narrow screens, status stays above the keys.
+
 ## Development
 
 Requires Node 22+.

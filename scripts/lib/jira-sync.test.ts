@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { newRecord } from '../../app/model'
-import { hasJiraUpdate, jiraConfigSchema, jiraKeys, jiraLinkKeys, jiraReviewVersions, type JiraTicket } from '../../app/jira'
+import { hasJiraUpdate, jiraBrowseLinks, jiraConfigSchema, jiraKeys, jiraLinkKeys, jiraReviewVersions, type JiraTicket } from '../../app/jira'
 import { JiraRequestError } from './jira-client'
 import { syncJira } from './jira-sync'
 
@@ -20,6 +20,33 @@ const task = () => {
 }
 
 describe('explicit Jira selection', () => {
+  it('keeps source URLs for overview links, deduplicated and independent of sync eligibility', () => {
+    const record = task()
+    const url = 'https://jira.example.test/jira/browse/DEMO-2?focusedCommentId=10#comment-10'
+    record.meta.links = [url, 'https://jira.example.test/jira/browse/DEMO-2', ...record.meta.links]
+    record.meta.status = 'Done'
+    const original = structuredClone(record)
+    expect(jiraBrowseLinks(record, config)).toEqual([
+      { key: 'DEMO-1', url: 'https://jira.example.test/jira/browse/DEMO-1' },
+      { key: 'DEMO-2', url },
+    ])
+    expect(jiraKeys(record, config)).toEqual([])
+    expect(record).toEqual(original)
+    record.meta.kind = 'note'
+    expect(jiraBrowseLinks(record)).toHaveLength(2)
+    expect(jiraKeys(record, config)).toEqual([])
+  })
+  it('only exposes safe matching browse links, including without configured sync', () => {
+    const record = task()
+    record.meta.links.push('https://other.example/browse/OTHER-2', 'javascript:alert(1)',
+      'https://user:password@jira.example.test/jira/browse/DEMO-3', 'not a URL',
+      'https://jira.example.test/jira/browse/DEMO-4/extra')
+    expect(jiraBrowseLinks(record, config)).toEqual([{ key: 'DEMO-1', url: record.meta.links[0] }])
+    expect(jiraBrowseLinks(record)).toEqual([
+      { key: 'DEMO-1', url: record.meta.links[0] },
+      { key: 'OTHER-2', url: 'https://other.example/browse/OTHER-2' },
+    ])
+  })
   it('recognizes Jira links on notes for warnings without selecting the notes for sync', () => {
     const note = newRecord('note', 'A Jira reference')
     note.meta.links = ['https://jira.example.test/jira/browse/DEMO-1', 'https://other.example/browse/OTHER-2', 'https://example.test/docs']
