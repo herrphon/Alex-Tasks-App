@@ -49,6 +49,11 @@ function updatedTask(title: string) {
 async function render(records: RecordFile[]) {
   snapshot.records = records
   await act(async () => root.render(<App/>))
+  await vi.waitFor(async () => {
+    // URL restoration hashes record IDs with native Web Crypto, outside React's act queue.
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(container.querySelector('.page-heading h1')).not.toBeNull()
+  })
 }
 
 describe('Today presentation', () => {
