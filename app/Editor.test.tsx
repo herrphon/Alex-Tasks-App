@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Editor, { type Props } from './Editor'
 import { demoStore } from './demo'
 import { ConflictError } from './github'
-import { convertRecord, newRecord, type RecordFile } from './model'
+import { connected, convertRecord, newRecord, type Kind, type RecordFile } from './model'
 
 let root: Root
 let container: HTMLDivElement
@@ -14,7 +14,8 @@ let props: Props
 let initial: RecordFile
 const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(element => element.textContent?.trim() === text)!
 const preview = (label: string) => container.querySelector<HTMLElement>(`[aria-label="Edit ${label}"]`)!
-const input = (label: string) => container.querySelector<HTMLInputElement | HTMLTextAreaElement>(`input[aria-label="${label}"],textarea[aria-label="${label}"]`)!
+const input = (label: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`input[aria-label="${label}"],textarea[aria-label="${label}"]`)!
+const labeledButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(element => element.getAttribute('aria-label') === label)!
 const draftKey = () => `alex-tasks:draft:v1:example/workspace:main:${initial.meta.id}`
 const click = async (element: HTMLElement) => { expect(element).toBeTruthy(); await act(async () => element.click()) }
 async function fill(label: string, value: string) {
@@ -52,6 +53,92 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('preview-first task and note editor', () => {
+  it('connects each record kind in the draft and saves the correct IDs without changing source records', async () => {
+    await render()
+    const expected: Partial<Record<'people' | 'teams' | 'topics' | 'related', string[]>> = {}
+    for (const kind of ['person', 'team', 'topic', 'task', 'note'] as Kind[]) {
+      const candidate = props.records.find(other => other.meta.kind === kind && other.meta.id !== initial.meta.id && !connected(initial, other))!
+      const field = kind === 'person' ? 'people' : kind === 'team' ? 'teams' : kind === 'topic' ? 'topics' : 'related'
+      await click(labeledButton(`Add ${kind}`))
+      expect(document.activeElement?.tagName).toBe('INPUT')
+      await click(labeledButton(`Connect: ${candidate.meta.title}`))
+      expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+      await vi.waitFor(() => expect(document.activeElement).toBe(labeledButton(`Add ${kind}`)))
+      expected[field] = [...(expected[field] ?? initial.meta[field]), candidate.meta.id]
+      expect(JSON.parse(sessionStorage.getItem(draftKey())!).meta[field]).toEqual(expected[field])
+    }
+    expect(props.save).not.toHaveBeenCalled()
+    await click(button('Save changes'))
+    expect(props.save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sha: initial.sha, body: initial.body, meta: expect.objectContaining({ ...expected, extra_context: initial.meta.extra_context, jira_seen: {} }) }))
+  })
+
+  it('validates links, rejects duplicates, and keeps Enter/Escape inside the picker', async () => {
+    await render()
+    await click(labeledButton('Add link'))
+    await fill('Link URL', 'javascript:alert(1)')
+    expect(button('Add link').disabled).toBe(true)
+    await key('Link URL', 'Enter')
+    expect(props.save).not.toHaveBeenCalled()
+    await fill('Link URL', initial.meta.links[0])
+    expect(button('Add link').disabled).toBe(true)
+    expect(document.body.textContent).toContain('This link is already connected.')
+    await fill('Link URL', ' https://example.test/decision ')
+    await key('Link URL', 'Enter')
+    expect(JSON.parse(sessionStorage.getItem(draftKey())!).meta.links).toEqual([...initial.meta.links, 'https://example.test/decision'])
+    expect(props.save).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(document.activeElement).toBe(labeledButton('Add link')))
+    await click(labeledButton('Add person'))
+    await key('Search people', 'Escape')
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    expect(props.close).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(document.activeElement).toBe(labeledButton('Add person')))
+  })
+
+  it('stages new records, restores them after remount, and keeps them after a failed atomic save', async () => {
+    await render({ save: vi.fn(async () => { throw new ConflictError() }) })
+    await click(labeledButton('Add person')); await fill('Search people', 'Taylor Example')
+    await click(button('Create “Taylor Example” & connect'))
+    expect(props.save).not.toHaveBeenCalled()
+    const draft = JSON.parse(sessionStorage.getItem(draftKey())!)
+    expect(draft.pendingConnections).toHaveLength(1)
+    const created = draft.pendingConnections[0]
+    expect(created.meta).toMatchObject({ kind: 'person', title: 'Taylor Example' })
+    expect(draft.meta.people).toContain(created.meta.id)
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render()
+    expect(container.querySelector('.reading-relations')?.textContent).toContain('Taylor Example')
+    await click(button('Save changes'))
+    expect(props.save).toHaveBeenCalledWith(expect.objectContaining({ sha: initial.sha, meta: expect.objectContaining({ people: [created.meta.id] }) }), [created])
+    expect(JSON.parse(sessionStorage.getItem(draftKey())!).pendingConnections).toEqual([created])
+    expect(props.close).not.toHaveBeenCalled()
+  })
+
+  it('drops an unlinked new record and discards new records without writing them', async () => {
+    await render()
+    await click(labeledButton('Add note')); await fill('Search notes', 'New discussion')
+    await click(button('Create “New discussion” & connect'))
+    await click(labeledButton('Remove connection: New discussion'))
+    expect(sessionStorage.getItem(draftKey())).toBeNull()
+    await click(labeledButton('Add team')); await fill('Search teams', 'New group')
+    await click(button('Create “New group” & connect'))
+    await click(button('Discard draft'))
+    await click([...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find(element => element.textContent === 'Discard draft')!)
+    expect(props.save).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(draftKey())).toBeNull()
+    expect(props.close).toHaveBeenCalledOnce()
+  })
+
+  it('recognizes incoming connections and leaves their source untouched', async () => {
+    const incoming = newRecord('person', 'Linked from elsewhere')
+    incoming.meta.related = [initial.meta.id]
+    await render({ records: [...props.records, incoming] })
+    expect(labeledButton('Remove connection: Linked from elsewhere')).toBeUndefined()
+    await click(labeledButton('Add person'))
+    expect(labeledButton('Already connected: Linked from elsewhere').disabled).toBe(true)
+    expect(incoming.meta.related).toEqual([initial.meta.id])
+    expect(props.save).not.toHaveBeenCalled()
+  })
+
   it('shows the source and discussion expanded without acknowledging it, with grouped incoming links', async () => {
     const incoming = newRecord('note', 'Incoming conversation', 'Original conversation')
     incoming.meta.related = [initial.meta.id]

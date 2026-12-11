@@ -6,6 +6,7 @@ export type Connection = { repository: string; branch: string; token: string; re
 export interface Store {
   load(): Promise<Snapshot>
   save(record: RecordFile): Promise<RecordFile>
+  saveConnected(record: RecordFile, creations: RecordFile[]): Promise<RecordFile[]>
   convert(record: RecordFile, kind: ConvertibleKind): Promise<RecordFile>
 }
 export class ConflictError extends Error {
@@ -72,7 +73,7 @@ export class GitHubStore implements Store {
       if (response.status === 422 && init?.method === 'PATCH' && path.startsWith('/git/refs/')) {
         const detail = await response.json().catch(() => ({})) as { message?: string }
         if (/fast.?forward|reference update failed/i.test(detail.message ?? '')) throw new ConflictError()
-        throw new Error(`GitHub rejected the conversion${detail.message ? `: ${detail.message}` : ''}. Your draft is preserved.`)
+        throw new Error(`GitHub rejected the update${detail.message ? `: ${detail.message}` : ''}. Your draft is preserved.`)
       }
       throw new Error(`GitHub returned ${response.status}. Your unsaved changes are still available.`)
     }
@@ -258,6 +259,38 @@ export class GitHubStore implements Store {
     const saved = { ...next, sha: result.content.sha }
     this.cache.set(record.path, saved)
     if (this.persistentCache && saved.sha) void this.persistentCache.setMany([[saved.sha, serialized]])
+    return saved
+  }
+
+  async saveConnected(record: RecordFile, creations: RecordFile[]): Promise<RecordFile[]> {
+    if (!creations.length) return [await this.save(record)]
+    const originals = [record, ...creations]
+    const references = [...record.meta.related, ...record.meta.people, ...record.meta.teams, ...record.meta.topics]
+    if (new Set(originals.map(item => item.path)).size !== originals.length || new Set(originals.map(item => item.meta.id)).size !== originals.length
+      || creations.some(item => item.sha || !references.includes(item.meta.id))) throw new Error('New connections must be distinct, unsaved records linked from this draft.')
+    const now = new Date().toISOString()
+    const next = originals.map(item => ({ ...item, meta: { ...item.meta, updated_at: now } }))
+    const contents = next.map(serializeRecord)
+    const repository = await this.api<{ private: boolean }>('')
+    if (repository.private !== true) throw new Error('Saving stopped because the data repository is no longer private. Your draft is preserved.')
+    const branch = this.connection.branch.split('/').map(encodeURIComponent).join('/')
+    const head = await this.api<{ object: { sha: string } }>(`/git/ref/heads/${branch}`)
+    const parent = await this.api<{ tree: { sha: string } }>(`/git/commits/${head.object.sha}`)
+    const tree = await this.api<{ truncated: boolean; tree: { path: string; sha: string; type: string; mode: string }[] }>(`/git/trees/${parent.tree.sha}?recursive=1`)
+    if (tree.truncated) throw new Error('The repository tree is too large to verify these connections. Nothing was changed.')
+    for (const item of originals) {
+      const entry = tree.tree.find(entry => entry.path === item.path)
+      if (item.sha ? !entry || entry.type !== 'blob' || entry.mode !== '100644' || entry.sha !== item.sha : !!entry) throw new ConflictError()
+      if (!item.sha && tree.tree.some(entry => entry.type === 'blob' && entry.path.startsWith('data/') && entry.path.endsWith(`/${item.meta.id}.md`))) throw new ConflictError()
+    }
+    // Publish the draft and all its new records in one non-force branch update.
+    const blobs = await Promise.all(contents.map(content => this.api<{ sha: string }>('/git/blobs', { method: 'POST', body: JSON.stringify({ content, encoding: 'utf-8' }) })))
+    const replacement = await this.api<{ sha: string }>('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: parent.tree.sha, tree: next.map((item, index) => ({ path: item.path, mode: '100644', type: 'blob', sha: blobs[index].sha })) }) })
+    const commit = await this.api<{ sha: string }>('/git/commits', { method: 'POST', body: JSON.stringify({ message: `Save ${record.meta.kind} and ${creations.length} new connection(s): ${record.meta.title}`, tree: replacement.sha, parents: [head.object.sha] }) })
+    await this.api(`/git/refs/heads/${branch}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) })
+    const saved = next.map((item, index) => ({ ...item, sha: blobs[index].sha }))
+    saved.forEach(item => this.cache.set(item.path, item))
+    if (this.persistentCache) void this.persistentCache.setMany(saved.map((item, index) => [item.sha, contents[index]]))
     return saved
   }
 

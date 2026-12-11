@@ -62,7 +62,7 @@ export function JiraPanel({ record, config, snapshot, markReviewed }: {
   const reviews = jiraReviewVersions(entries.filter(entry => entry.version !== record.meta.jira_seen[entry.key]))
   const pending = keys.filter(key => !entries.some(entry => entry.key === key))
   return <section className="grid gap-3" aria-label="Linked Jira tickets">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Linked Jira tickets</h3>{Object.keys(reviews).length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => markReviewed(reviews)}><Check/>Mark updates reviewed</Button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Linked Jira tickets</h3><Badge variant="outline" className="text-[9px] font-normal">Read-only</Badge></div>{Object.keys(reviews).length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => markReviewed(reviews)}><Check/>Mark updates reviewed</Button>}</div>
     {pending.length > 0 && <Notice className="mb-0">{pending.join(', ')}: waiting for the next sync after this task is saved.</Notice>}
     {entries.map(entry => <Card key={entry.key} className="gap-3 py-4 shadow-none">
       <CardHeader className="gap-2 px-4">
