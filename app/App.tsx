@@ -20,7 +20,9 @@ import { initialTopicLibraryState } from './topics'
 const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
 const TopicsLibrary = lazy(() => import('./components/topics-library'))
-const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
+const prototypeMode = import.meta.env.DEV && new URLSearchParams(location.search).get('prototype') === 'connections'
+const ConnectionPrototype = import.meta.env.DEV ? lazy(() => import('./components/connection-add.prototype')) : null
+const demoMode = prototypeMode || import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
 
 const navigation = [
   { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
@@ -227,7 +229,7 @@ export default function App() {
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
 
   if (!connection) return <Login connect={connect}/>
-  return <div className={cn('app-shell', editor && 'has-editor')}>
+  return <div className={cn('app-shell', (editor || prototypeMode) && 'has-editor')}>
     <aside className="sidebar"><a className="brand" href="#today" onClick={e => { e.preventDefault(); navigate('Today') }}><span className="brand-mark"><Check size={22}/></span><span>Alex Tasks<span className="brand-subtitle">Your working context</span></span></a>
       <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.totals.inbox > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.totals.inbox}</Badge>}</Button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
@@ -236,7 +238,7 @@ export default function App() {
       {notice ? <span key={notice.sequence} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-primary motion-safe:animate-[save-feedback_3.5s_both] max-[760px]:text-[10px]"><CircleCheck size={15} aria-hidden="true"/>{notice.message}</span> : <span className="sync-text">{saving ? 'Saving…' : loading ? 'Refreshing…' : snapshot ? `Read at ${new Date(snapshot.loadedAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}` : 'Not loaded'}</span>}
     </span><Button variant="ghost" size="icon-sm" aria-label="Refresh from GitHub" disabled={loading || saving} onClick={() => void refresh().catch(() => {})}><RefreshCw className={loading ? 'spin' : ''}/></Button></div></header>
       {locationMessage && <Notice className="m-5">{locationMessage}</Notice>}
-      {snapshot && restoring ? <main className="loading-state" role="status">Restoring your location…</main> : editor ? <Suspense fallback={<main className="loading-state" role="status">Opening editor…</main>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh}
+      {snapshot && prototypeMode && ConnectionPrototype ? <Suspense fallback={<main className="loading-state">Opening prototype…</main>}><ConnectionPrototype initial={records.find(record => record.meta.title === 'Follow up on the environment request')!} records={records} jiraConfig={snapshot.jiraConfig} jira={snapshot.jira}/></Suspense> : snapshot && restoring ? <main className="loading-state" role="status">Restoring your location…</main> : editor ? <Suspense fallback={<main className="loading-state" role="status">Opening editor…</main>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh}
         close={() => close(editor)}
         open={next => openFromEditor(editor, next)}
         isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>

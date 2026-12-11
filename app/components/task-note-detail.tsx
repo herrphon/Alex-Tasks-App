@@ -21,10 +21,11 @@ const groups = [
   { kind: 'topic', label: 'Topics', icon: BookOpen },
 ] satisfies { kind: Kind; label: string; icon: typeof FileText }[]
 
-export function TaskNoteDetail({ record, records, update, setBody, open, isNew, busy, titleInput, statusPickerId, statusPicker, notices, captureType, contextEditor, recordActions, jiraConfig, jira }: {
+export function TaskNoteDetail({ record, records, update, setBody, open, isNew, busy, titleInput, statusPickerId, statusPicker, notices, captureType, contextEditor, recordActions, jiraConfig, jira, prototypeSources, prototypeConnections }: {
   record: RecordFile; records: RecordFile[]; update: (patch: Partial<Meta>) => void; setBody: (body: string) => void; open: (record: RecordFile) => void;
   isNew?: boolean; busy: boolean; titleInput: Ref<HTMLTextAreaElement>; statusPickerId: string; statusPicker: Ref<HTMLElement>;
   notices: ReactNode; captureType: ReactNode; contextEditor: ReactNode; recordActions: ReactNode; jiraConfig?: JiraConfig; jira?: JiraSnapshot
+  prototypeSources?: ReactNode; prototypeConnections?: ReactNode
 }) {
   const [peek, setPeek] = useState<RecordFile | null>(null)
   const meta = record.meta
@@ -51,11 +52,11 @@ export function TaskNoteDetail({ record, records, update, setBody, open, isNew, 
         </section>
       </article>
       <section className="reading-sources" aria-label="Sources and links">
-        <h2><Link2 size={15}/>Sources & links</h2>
+        {prototypeSources ?? <><h2><Link2 size={15}/>Sources & links</h2>
         <div className="reading-link-list">{links.map((link, index) => <a key={`${index}:${link}`} href={link} target="_blank" rel="noreferrer">{linkLabel(link)}<ArrowUpRight size={13}/></a>)}</div>
         <details className="reading-manage"><summary>{links.length ? 'Edit links' : 'Add links'}</summary><Field label="Links"><Textarea rows={2} value={meta.links.join('\n')} onChange={event => update({ links: event.target.value.split('\n') })} onBlur={() => update({ links: meta.links.map(link => link.trim()).filter(Boolean) })} placeholder="https://…"/></Field><p className="text-xs text-muted-foreground">One HTTP(S) URL per line.</p></details>
-        {noteJiraKeys.length > 0 && <Notice className="mb-0 border-amber-300 bg-amber-50 [&_[data-slot=alert-description]]:text-amber-900"><strong>Jira links on notes are not synced.</strong><span>Convert this note to a task to track {noteJiraKeys.join(', ')}.</span></Notice>}
-        {task && jiraConfig && jiraKeys(record, jiraConfig).length > 0 && <div className="reading-jira"><div className="reading-jira-heading">Jira snapshot <Badge variant="outline">Read-only</Badge></div><JiraPanel record={record} config={jiraConfig} snapshot={jira} markReviewed={versions => update({ jira_seen: { ...meta.jira_seen, ...versions } })}/></div>}
+        {noteJiraKeys.length > 0 && <Notice className="mb-0 border-amber-300 bg-amber-50 [&_[data-slot=alert-description]]:text-amber-900"><strong>Jira links on notes are not synced.</strong><span>Convert this note to a task to track {noteJiraKeys.join(', ')}.</span></Notice>}</>}
+        {task && jiraConfig && jiraKeys(record, jiraConfig).length > 0 && <div className="reading-jira"><JiraPanel record={record} config={jiraConfig} snapshot={jira} markReviewed={versions => update({ jira_seen: { ...meta.jira_seen, ...versions } })}/></div>}
       </section>
       <div className="reading-record-actions">{recordActions}</div>
     </div>
@@ -68,8 +69,8 @@ export function TaskNoteDetail({ record, records, update, setBody, open, isNew, 
           <div><span className="reading-label">Due · actual deadline</span><InlineRecordField label="Due date" type="date" value={meta.due ?? ''} onChange={due => update({ due: due || null })}><span>{meta.due || 'Not set'}</span></InlineRecordField></div></>}
         <div className="reading-roles"><span className="reading-label">My roles</span><div>{meta.roles.length ? meta.roles.map(role => <Badge variant="secondary" key={role}>{role}</Badge>) : <span className="reading-caption">No role assigned</span>}</div></div>
       </div>
-      <details className="reading-manage reading-context-editor"><summary>Edit roles & connections</summary>{contextEditor}</details>
-      <div className="reading-relations">{groups.map(({ kind, label, icon: Icon }) => {
+      {!prototypeConnections && <details className="reading-manage reading-context-editor"><summary>Edit roles & connections</summary>{contextEditor}</details>}
+      {prototypeConnections ?? <div className="reading-relations">{groups.map(({ kind, label, icon: Icon }) => {
         const items = related.filter(other => other.meta.kind === kind)
         return <section className="reading-relation-group" key={kind}><h2><Icon size={14}/><span>{label}</span><small>{items.length}</small></h2>
           {items.length ? items.map(other => {
@@ -79,7 +80,7 @@ export function TaskNoteDetail({ record, records, update, setBody, open, isNew, 
             </Button>
           }) : <p className="reading-empty">No linked {label.toLowerCase()}.</p>}
         </section>
-      })}</div>
+      })}</div>}
     </aside>
     <Dialog open={!!peek} onOpenChange={value => { if (!value) setPeek(null) }}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{peek?.meta.title}</DialogTitle><DialogDescription>Linked {peek?.meta.kind} · quick reference</DialogDescription></DialogHeader>{peek && <><div className="flex gap-2"><Badge variant="secondary">{peek.meta.kind}</Badge>{['task', 'note'].includes(peek.meta.kind) && <StatusBadge status={recordStatus(peek.meta)}/>}</div><MarkdownBody body={peek.body}/>{peek.meta.kind === 'task' && peek.meta.next_action && <p className="text-sm">Next action: {peek.meta.next_action}</p>}<Button type="button" variant="outline" onClick={() => open(peek)}>Open record<ArrowUpRight/></Button></>}</DialogContent></Dialog>
   </div>
