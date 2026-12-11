@@ -49,15 +49,32 @@
   body:has(.prototype-switcher) .main-content { padding-bottom: 190px; }
   .prototype-inline-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; }
   .prototype-jira-link { display: inline-flex; align-items: center; gap: 5px; font: 600 11px/1.6 ui-monospace, monospace; white-space: nowrap; }
-  .prototype-key-column { width: 112px; flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding-right: 10px; border-right: 1px solid var(--border); }
-  .prototype-variant-C { display: block; padding: 0; }
-  .prototype-task-main { display: flex; align-items: center; gap: 8px; padding: 15px 14px; }
-  .prototype-jira-footer { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 14px 8px 52px; border-top: 1px dashed var(--border); background: var(--muted); }
+  .prototype-variant-B { display: grid; grid-template-columns: 30px minmax(0, 1fr) 120px 160px 28px; }
+  .prototype-key-column { width: 120px; flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding-left: 12px; border-left: 1px solid var(--border); }
+  .prototype-subject-block { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .prototype-key-group { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .prototype-subtitle-links { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; max-width: 100%; }
+  .prototype-subtitle-links .prototype-jira-link { color: var(--muted-foreground); font-weight: 400; }
+  .prototype-subtitle-links .prototype-jira-link:hover { color: var(--primary); }
+  .prototype-subtitle-links .prototype-jira-link svg { display: none; }
+  .prototype-split-content { flex: 1; min-width: 0; display: grid; gap: 7px; }
+  .prototype-split-heading { display: flex; align-items: baseline; gap: 8px 18px; }
+  .prototype-split-heading .prototype-key-group { justify-content: flex-end; max-width: 45%; }
+  .prototype-split-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 12px; }
+  .prototype-split-meta .row-labels { max-width: none; margin: 0; }
+  .prototype-variant-D > .row-kind, .prototype-variant-D > .focus-button, .prototype-variant-E > .row-kind, .prototype-variant-E > .focus-button { align-self: flex-start; }
+  .prototype-issue-tree { display: grid; gap: 6px; margin: 4px 0 0 3px; border-left: 1px solid var(--border); }
+  .prototype-issue-tree .prototype-jira-link { position: relative; margin-left: 14px; font-weight: 400; }
+  .prototype-issue-tree .prototype-jira-link::before { content: ''; position: absolute; width: 9px; height: 1px; background: var(--border); left: -14px; top: 50%; }
   .prototype-switcher { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 28px)); z-index: 40; padding: 12px 16px; border-radius: 16px; background: var(--foreground); color: var(--background); box-shadow: 0 8px 32px #0003; }
   @media (max-width: 760px) {
-    .prototype-variant-B .prototype-key-column { width: 100%; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 8px 32px; }
-    .prototype-task-main { flex-wrap: wrap; }
-    .prototype-variant-C .prototype-jira-footer { padding-left: 46px; }
+    .prototype-variant-B { display: flex; }
+    .prototype-variant-B .prototype-key-column { order: 3; width: calc(100% - 39px); margin-left: 39px; flex-direction: row; flex-wrap: wrap; border-left: 0; padding: 2px 0; }
+    .prototype-variant-B .prototype-key-column[data-empty], .prototype-subtitle-links > [aria-hidden] { display: none; }
+    .prototype-subject-block { flex-basis: calc(100% - 85px); }
+    .prototype-variant-D { flex-wrap: nowrap; }
+    .prototype-split-heading { flex-direction: column; align-items: flex-start; gap: 5px; }
+    .prototype-split-heading .prototype-key-group { justify-content: flex-start; max-width: 100%; }
     .prototype-switcher { bottom: 76px; }
   }
   .task-title { font-size: 13px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }

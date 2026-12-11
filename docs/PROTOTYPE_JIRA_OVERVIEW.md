@@ -3,11 +3,13 @@
 Question: Where should linked Jira keys appear so a task can be recognized without opening its detail view?
 
 Run `npm ci`, then `npm run prototype:jira`. Open http://127.0.0.1:5187/?demo&variant=A.
-The existing Today, Tasks, Inbox and Notes lists host three variants:
+The existing Today, Tasks, Inbox and Notes lists host five round-two variants:
 
-- **A — Inline keys:** key badges lead the title; clicking opens personal task details.
-- **B — Key column:** a separate, aligned identifier column; links open Jira.
-- **C — Jira footer:** task information above a distinct strip of Jira links.
+- **A — Trailing badges:** the subject comes first, followed by compact key badges; clicking opens personal task details.
+- **B — Second column:** the subject comes first, then a dedicated aligned Jira column, then status. On mobile, keys move below the subject.
+- **C — Quiet subtitle:** understated Jira links share the secondary line with the next action.
+- **D — Split heading:** subject and right-aligned links share a full-width top row; next action and status sit beneath.
+- **E — Linked issue tree:** a small indented issue list branches from the subject and next action.
 
 Use the floating arrows or Left/Right keys. The URL's `variant` parameter is reload-stable.
 The state disclosure shows linked keys, personal status, focus and review markers.
@@ -17,15 +19,17 @@ The prototype requires development mode plus both `demo` and `variant` parameter
 
 ## Decision
 
-Pending owner review. Initial recommendation: A keeps the overview compact and makes the
-identifier visible where the eye already reads the title. B prioritizes ticket scanning;
-C prioritizes direct source navigation and clearer separation of task and source.
+Round-one feedback: owner likes A and B, with the subject before the keys in both.
+The separate footer in C felt off. Round two improves A and B and replaces C with three
+new structures (C–E). Preferred final design is pending owner review.
+
+Round one is preserved in commit `8d05e20`. The current branch contains round two.
 
 Primary source: branch `a-alexander-vonrenteln_ADVNTST/prototype-jira-overview`.
 No implementation issue was supplied. Keep this branch as the experiment; promote only
 the chosen design after review and remove the switcher/other variants from the implementation.
 
-## Verification
+## Round-one verification
 
 - Existing suite: 64 tests passed; no prototype-specific tests added.
 - TypeScript and production build pass; prototype JavaScript and demo data are excluded from production.
@@ -33,3 +37,11 @@ the chosen design after review and remove the switcher/other variants from the i
 - Variant buttons and keyboard cycling work; arrow keys in Search do not switch variants.
 - Searching by a linked key finds its task; clicking its title still opens the detail view.
 - Owner's preferred placement is still pending.
+
+## Round-two verification
+
+- Existing suite: 64 tests pass; TypeScript and production build pass.
+- Inspected all five variants in Orca on desktop and at 390px mobile width; no horizontal page overflow.
+- Confirmed subject precedes keys in A and B; B uses fixed desktop columns and moves links below the subject on mobile.
+- Switcher cycles through A–E and wraps from E to A while preserving in-memory state.
+- Final design choice is pending owner review.
