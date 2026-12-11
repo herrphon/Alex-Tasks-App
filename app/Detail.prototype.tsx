@@ -56,7 +56,7 @@ function InlineField({ label, value, onChange, multiline, markdown, title, type 
 type Parts = { heading: ReactNode; action: ReactNode; body: ReactNode; properties: ReactNode; sources: ReactNode; relations: (kinds?: Kind[], splitTasks?: boolean, folded?: boolean) => ReactNode; total: number; workTotal: number; task: boolean }
 
 export function VariantA(p: Parts) {
-  return <div className="dp-reading"><article className="dp-sheet">{p.heading}{p.action}{p.body}</article><aside className="dp-rail"><section>{p.properties}</section><section aria-label="Context and references">{p.relations()}</section>{p.sources}</aside></div>
+  return <div className="dp-reading"><div className="dp-reading-main"><article className="dp-sheet">{p.heading}{p.action}{p.body}</article>{p.sources}</div><aside className="dp-rail"><section>{p.properties}</section><section aria-label="Context and references">{p.relations()}</section></aside></div>
 }
 export function VariantB(p: Parts) {
   return <div className="dp-brief">{p.heading}<section className="dp-mission"><span className="eyebrow">{p.task ? 'Move this forward' : 'Keep the thinking close'}</span>{p.task ? p.action : <h2>Capture the conversation. Let tasks hold the commitments.</h2>}{p.properties}</section><div className="dp-brief-grid"><article>{p.body}</article><aside><h2>Supporting work <small>{p.workTotal}</small></h2><p className="dp-caption">Actions and evidence behind this {p.task ? 'task' : 'note'}.</p>{p.relations(['task', 'note'], true)}{p.sources}</aside></div><section className="dp-scope-strip"><h2>People & scope</h2>{p.relations(['person', 'team', 'topic'])}</section></div>

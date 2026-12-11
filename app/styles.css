@@ -55,6 +55,8 @@
   .dp-jira-details > summary [data-slot=badge] { margin-left: 8px; font-size: 9px; font-weight: 400; }
   .dp-jira-details > section { margin-top: 12px; }
   .dp-reading { display: grid; grid-template-columns: minmax(0, 1fr) 295px; gap: 30px; max-width: 1250px; margin: 0 auto; align-items: start; }
+  .dp-reading-main { min-width: 0; }
+  .dp-reading-main > .dp-sources { border-top: 0; padding: 0; }
   .dp-sheet { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 34px; min-width: 0; }
   .dp-sheet .dp-heading { position: relative; padding-right: 30px; }
   .dp-sheet .dp-kind-line { position: absolute; top: 0; right: 0; margin: 0; }
