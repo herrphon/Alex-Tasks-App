@@ -25,6 +25,7 @@ export const recordSchema = z.object({
   updated_at: z.iso.datetime(),
   status: z.enum(statuses).default('Inbox'),
   focus: z.boolean().default(false),
+  pinned: z.boolean().optional(),
   follow_up: date,
   due: date,
   roles: z.array(z.enum(roles)).default([]),

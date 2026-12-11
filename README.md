@@ -16,6 +16,7 @@ On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an o
 
 - `Today`: Focus, Follow-ups, Due Soon, Inbox.
 - `Tasks`, `Notes`, `People`, `Teams`, and `Topics`.
+- `Topics`: a [Library view](docs/TOPICS_LIBRARY.md) with persistent pins, searchable description cards, role/team filters, and focused Overview / Tasks / Notes pages. Create linked work or edit context without losing your place.
 - `People`: searchable, collapsible team directory with person context, topics, conversation notes, and linked open tasks. Add a note directly to a person or edit their context through the document editor. An optional Email field enables Gravatar photos with initials as a fallback; image requests send only the normalized email's SHA-256 hash to Gravatar, without a referrer.
 - Task statuses: Inbox, Open, In Progress, Waiting, Done.
 - Separate follow-up dates and deadlines, roles and context links.
