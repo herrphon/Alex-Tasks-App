@@ -25,9 +25,9 @@ export function JiraSyncStatus({ config, snapshot, repository, compact = false }
     const label = healthy ? 'Synced' : config.enabled && compatible?.state === 'partial' ? 'Partial sync' : state
     const shortTime = lastSuccess ? new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(lastSuccess)) : 'Not yet'
     const icon = attention ? <TriangleAlert className="size-3.5 shrink-0 text-amber-700"/> : healthy ? <Check className="size-3.5 shrink-0 text-primary"/> : <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground"/>
-    return <section className="jira-overview-status" aria-label="Jira sync status"><Dialog>
+    return <section className="jira-sync-status" aria-label="Jira sync status"><Dialog>
       <DialogTrigger asChild><Button variant="ghost" className="h-auto min-h-7 max-w-full flex-wrap justify-end gap-1.5 px-1 py-1 text-[11px] font-normal" title={`Last complete sync: ${time(lastSuccess)}. Inspect Jira sync.`} aria-label={`Jira: ${label}. Last complete sync: ${time(lastSuccess)}. Inspect sync details`}>
-        {icon}<span className="font-medium">Jira</span><span className={attention ? 'text-amber-800' : 'text-muted-foreground'}>{label}</span><span className="text-muted-foreground">· {shortTime}</span><ChevronDown className="size-3"/>
+        {icon}<span className="font-medium">Jira</span><span className={attention ? 'text-amber-800' : 'text-muted-foreground'}>{label}</span><span className="text-muted-foreground max-[760px]:hidden">· {shortTime}</span><ChevronDown className="size-3"/>
       </Button></DialogTrigger>
       <DialogContent className="sm:max-w-sm"><DialogHeader><DialogTitle>Jira sync</DialogTitle><DialogDescription>Read-only source context for your workspace.</DialogDescription></DialogHeader>
         <div className="flex items-center gap-2 text-sm">{icon}{state}</div>
