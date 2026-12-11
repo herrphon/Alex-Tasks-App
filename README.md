@@ -12,6 +12,16 @@ Open <https://blog.phon.name/Alex-Tasks-App/> (the hosting account's Pages domai
 
 On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an online application, not an offline-synchronized store. Unsaved editor drafts survive reopening the editor in the same tab session; confirmed saves live in GitHub.
 
+### Reopen or copy your current location
+
+The address bar follows navigation automatically. Bookmark or copy its URL to reopen a section, selected person, or saved record, including status/role/team filters and the record's return context. For example, `#tasks?status=Waiting` opens waiting tasks. Links use fragments so refreshing under the GitHub Pages project path works without server routing.
+
+Browser Back/Forward traverses sections, people and records; filter changes update the current history entry. Saving, Escape and **Back to workspace** return directly to the originating section and filters. A record-only link (`#?record=<opaque-reference>`) uses its current kind's natural section. Missing destinations show an explanation; unknown sections fall back to Today. A selected person stays visible even outside the roster filters.
+
+In another browser, connect to the same repository and branch first; the requested location waits through connection and loading. Links use the browser's configured workspace, do not switch repositories, and grant no access. Record and team references are deterministic SHA-256 digests of stable IDs (including legacy readable IDs), not titles or file paths. They are opaque references, not an authorization or encryption mechanism.
+
+Free-text search, unsaved captures/edits, scroll positions and temporary UI state are not included. Existing drafts remain local to the tab session. The bare app URL starts at Today; it does not remember the last location from a separate launch.
+
 ## First version
 
 - `Today`: Focus, Follow-ups, Due Soon, Inbox.
