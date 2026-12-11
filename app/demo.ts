@@ -43,6 +43,12 @@ export function demoStore(): Store {
   completed.meta.status = 'Done'
   completed.meta.teams = [team.meta.id]
   completed.meta.topics = [topic.meta.id]
+  // Throwaway overview examples: multiple keys, unsynced key, closed task, and no key.
+  if (new URLSearchParams(location.search).has('variant')) {
+    review.meta.links = ['https://jira.example.test/browse/DEMO-42', 'https://jira.example.test/browse/PLATFORM-128']
+    check.meta.links = ['https://jira.example.test/browse/BUILD-907']
+    completed.meta.links = ['https://jira.example.test/browse/DEMO-18']
+  }
   const libraryTopics = [
     newRecord('topic', 'Build reliability', '## A dependable path to delivery\n\nKeep feedback fast and failures understandable.\n\n- Compare recurring failures\n- Document useful recovery steps\n\nOriginal observations stay in connected notes.'),
     newRecord('topic', 'Service ownership'),

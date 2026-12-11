@@ -21,6 +21,10 @@ const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
 const TopicsLibrary = lazy(() => import('./components/topics-library'))
 const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
+const jiraPrototypeMode = demoMode && new URLSearchParams(location.search).has('variant')
+const JiraPrototypeRow = import.meta.env.DEV ? lazy(() => import('./components/jira-overview.prototype')) : TaskRow
+const JiraPrototypeSwitcher = import.meta.env.DEV ? lazy(() => import('./components/jira-overview.prototype').then(module => ({ default: module.PrototypeSwitcher }))) : () => null
+const OverviewRow = jiraPrototypeMode ? JiraPrototypeRow : TaskRow
 
 const navigation = [
   { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Tasks', icon: LayoutList },
@@ -210,7 +214,7 @@ export default function App() {
       && (role === 'All roles' || meta.roles.includes(role as typeof roles[number]))
       && (team === 'All teams' || meta.teams.includes(team))
   }
-  const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
+  const rows = (items: RecordFile[], empty: string) => items.length ? <Suspense fallback={<p>Loading overview…</p>}>{items.map(record => <OverviewRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>)}</Suspense> : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const jiraUpdates = records.filter(record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira))
   const navigate = (next: View, status = 'Active') => { navigateLocation(next, status); setTopicState(initialTopicLibraryState) }
   const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
@@ -276,6 +280,7 @@ export default function App() {
         </>}
       </main><footer className="workspace-footer"><span>Stored in GitHub · Yours to keep.</span></footer></>}
     </div>
+    {import.meta.env.DEV && jiraPrototypeMode && <Suspense fallback={null}><JiraPrototypeSwitcher records={records}/></Suspense>}
     <Button variant="ghost" size="icon" className="mobile-disconnect hidden max-[760px]:inline-flex" aria-label="Disconnect workspace" onClick={disconnect}><LogOut/></Button>
     {!editor && <Button size="icon" className="mobile-capture hidden size-13 rounded-2xl shadow-lg max-[760px]:flex" aria-label="Quick Capture" onClick={() => capture()}><Plus className="size-6"/></Button>}
   </div>
