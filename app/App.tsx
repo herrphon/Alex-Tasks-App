@@ -102,7 +102,8 @@ export default function App() {
   const [loading, setLoading] = useState(!!connection)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<{ message: string; sequence: number } | null>(null)
+  const saveSequence = useRef(0)
   const { view, query, status, role, team, selectedPerson, editor, restoring, message: locationMessage,
     navigate: navigateLocation, open, close, openFromEditor, filter, selectPerson, setQuery } = useWorkspaceNavigation(snapshot?.records ?? null)
   const setStatus = (value: string) => filter('status', value)
@@ -119,10 +120,16 @@ export default function App() {
   const sections = useMemo(() => todaySections(records, today), [records, today])
   const closed = useMemo(() => closedTasks(records), [records])
 
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 3500)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
   const refresh = useCallback(async () => {
     if (!store) return
     const version = ++revision.current
-    setLoading(true); setError('')
+    setLoading(true); setError(''); setNotice(null)
     try {
       const next = await store.load()
       if (activeStore.current === store && revision.current === version) setSnapshot(next)
@@ -165,6 +172,7 @@ export default function App() {
   const disconnect = () => {
     activeStore.current = null
     revision.current++
+    setNotice(null)
     forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setError(''); setTopicState(initialTopicLibraryState)
   }
   const capture = (kind: Kind = 'task') => open(newRecord(kind))
@@ -173,7 +181,7 @@ export default function App() {
     if (writeInFlight.current) throw new Error('Another save is in progress. Your draft is preserved; try again in a moment.')
     writeInFlight.current = true
     revision.current++
-    setSaving(true)
+    setSaving(true); setNotice(null)
     try {
       const result = await write()
       if (activeStore.current !== store) return result
@@ -181,7 +189,7 @@ export default function App() {
         ...previous,
         records: [...previous.records.filter(r => r.meta.id !== result.meta.id), result],
       } : previous)
-      setNotice(connection?.repository === 'demo/workspace' ? 'Saved in development preview' : 'Saved to GitHub')
+      setNotice({ message: demoMode ? 'Saved in preview' : 'Saved to GitHub', sequence: ++saveSequence.current })
       return result
     } finally { writeInFlight.current = false; setSaving(false) }
   }
@@ -217,7 +225,9 @@ export default function App() {
       <nav aria-label="Main navigation">{navigation.map(({ name, icon: Icon }, index) => <Button key={name} variant="ghost" className={cn('nav-link justify-start', view === name && 'bg-accent text-accent-foreground', index === 4 && 'nav-divider')} aria-current={view === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon/><span>{name}</span>{name === 'Inbox' && sections.inbox.length > 0 && <Badge variant="secondary" className="ml-auto px-1.5 text-[10px]">{sections.inbox.length}</Badge>}</Button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-label"><Github size={15}/><span title={connection.repository}>{connection.repository}</span></div><span className="private-label"><span/> Private data · GitHub-backed</span><Button variant="ghost" size="sm" className="disconnect mt-4 text-muted-foreground" onClick={disconnect}><LogOut/>Disconnect</Button></div>
     </aside>
-    <div className="workspace"><header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13}/><span>{view}</span></div><div className="topbar-actions"><span className="sync-text">{loading ? 'Refreshing…' : snapshot ? `Read at ${new Date(snapshot.loadedAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}` : 'Not loaded'}</span><Button variant="ghost" size="icon-sm" aria-label="Refresh from GitHub" disabled={loading || saving} onClick={() => void refresh().catch(() => {})}><RefreshCw className={loading ? 'spin' : ''}/></Button></div></header>
+    <div className="workspace"><header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={13}/><span>{view}</span></div><div className="topbar-actions"><span role="status" aria-live="polite" aria-atomic="true">
+      {notice ? <span key={notice.sequence} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-primary motion-safe:animate-[save-feedback_3.5s_both] max-[760px]:text-[10px]"><CircleCheck size={15} aria-hidden="true"/>{notice.message}</span> : <span className="sync-text">{saving ? 'Saving…' : loading ? 'Refreshing…' : snapshot ? `Read at ${new Date(snapshot.loadedAt).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}` : 'Not loaded'}</span>}
+    </span><Button variant="ghost" size="icon-sm" aria-label="Refresh from GitHub" disabled={loading || saving} onClick={() => void refresh().catch(() => {})}><RefreshCw className={loading ? 'spin' : ''}/></Button></div></header>
       {locationMessage && <Notice className="m-5">{locationMessage}</Notice>}
       {snapshot && restoring ? <main className="loading-state" role="status">Restoring your location…</main> : editor ? <Suspense fallback={<main className="loading-state" role="status">Opening editor…</main>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh}
         close={() => close(editor)}
@@ -226,7 +236,6 @@ export default function App() {
       <main className="main-content"><div className="page-heading"><div>{view === 'Today' && <span className="eyebrow">{date}</span>}<h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New note' : 'Quick Capture'}</Button></div>
         {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
-        {notice && <div className="mb-4 flex items-center gap-2 text-sm text-primary" role="status"><Check size={16}/>{notice}<Button variant="ghost" size="icon-sm" aria-label="Dismiss notification" onClick={() => setNotice('')}><X/></Button></div>}
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
         {view !== 'Today' && snapshot?.jiraConfig && <div className="mb-5 flex justify-end"><JiraSyncStatus compact config={snapshot.jiraConfig} snapshot={snapshot.jira} repository={connection.repository}/></div>}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
