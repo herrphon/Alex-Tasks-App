@@ -1,7 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRightLeft, BookOpen, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Star, Users } from 'lucide-react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { ArrowLeft, ArrowRightLeft, BookOpen, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Users } from 'lucide-react'
 import { agentBrief, connected, isTask, newRecord, pathFor, roles, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
 import { ConflictError } from './github'
 import { Button } from './components/ui/button'
@@ -12,24 +10,16 @@ import { Toggle } from './components/ui/toggle'
 import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog'
 import { Field, Notice, StatusBadge } from './components/workspace-ui'
-import { JiraPanel } from './components/jira-panel'
-import { jiraLinkKeys, type JiraConfig, type JiraSnapshot } from './jira'
-import { MobileRecordStatus, RecordStatusPicker } from './components/record-status-picker'
-import { ResponsibilityPicker } from './components/responsibility-picker'
+import { type JiraConfig, type JiraSnapshot } from './jira'
+import { MobileRecordStatus } from './components/record-status-picker'
+import { MarkdownBody } from './components/markdown-body'
+import { TaskNoteDetail } from './components/task-note-detail'
 
 const recordIcons = {
   task: LayoutList, note: MessageSquare, person: Users, team: Folder, topic: BookOpen,
 } satisfies Record<Kind, typeof FileText>
 
-export function MarkdownBody({ body }: { body: string }) {
-  return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} components={{
-    a: ({ children, href }) => /^https?:\/\//i.test(href ?? '')
-      ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
-    img: ({ alt }) => <span className="muted">[Image: {alt || 'attachment'}]</span>,
-  }}>{body || '*No notes yet.*'}</Markdown></div>
-}
-
-type Props = {
+export type Props = {
   initial: RecordFile
   records: RecordFile[]
   repository: string
@@ -86,7 +76,6 @@ export default function Editor({ initial, records, repository, branch, save, con
   const meta = record.meta
   const hasStatus = ['task', 'note'].includes(meta.kind)
   const statusLabel = meta.kind === 'note' ? 'Note status' : 'Personal task status'
-  const noteJiraKeys = meta.kind === 'note' ? jiraLinkKeys(record) : []
 
   useEffect(() => {
     if (isNew) titleInput.current?.focus()
@@ -170,34 +159,62 @@ export default function Editor({ initial, records, repository, branch, save, con
     picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
   }
 
+  const notices = <>
+    {dirty && !isNew && <Notice className="mb-0">Unsaved draft restored or in progress. Save to update GitHub.</Notice>}
+    {storageError && <Notice className="mb-0">Device storage is unavailable. Keep this window open until your draft is saved.</Notice>}
+    {(error || conflict || changedRemotely) && <div ref={errorNotice}>
+      {error && <Notice destructive className="mb-0">{error}</Notice>}
+      {(conflict || changedRemotely) && <div className="conflict">
+        <h3>Compare before replacing</h3><p>Your draft remains in this document. Load the current GitHub version, then deliberately reconcile the changes.</p>
+        {movedRemotely && latest && <p>This record was converted to a {latest.meta.kind} in GitHub. Reconciling keeps that record type and location while preserving your draft content.</p>}
+        <Button type="button" variant="outline" disabled={busy} onClick={useLatest}>Load latest version</Button>
+        {changedRemotely && latest && <><details><summary>Latest GitHub content</summary><pre>{serializeRecord(latest)}</pre></details><Button type="button" variant="outline" onClick={() => setConfirmation('reconcile')}>I have reconciled my draft</Button></>}
+      </div>}
+    </div>}
+  </>
+  const contextEditor = <>
+    <fieldset><legend>Roles</legend><div className="flex flex-wrap gap-2">{roles.map(role => <Toggle key={role} type="button" variant="outline" size="sm" pressed={meta.roles.includes(role)} onPressedChange={() => toggle('roles', role)}>{role}</Toggle>)}</div></fieldset>
+    {(['person', 'team', 'topic'] as const).map(kind => {
+      const field = kind === 'person' ? 'people' : kind === 'team' ? 'teams' : 'topics'
+      const options = entities(kind).filter(r => r.meta.id !== meta.id)
+      return options.length > 0 && <fieldset key={kind}><legend>{field}</legend><div className="flex flex-wrap gap-2">{options.map(option => <Toggle key={option.meta.id} type="button" variant="outline" size="sm" pressed={meta[field].includes(option.meta.id)} onPressedChange={() => toggle(field, option.meta.id)}>{option.meta.title}</Toggle>)}</div></fieldset>
+    })}
+    {hasStatus && <details><summary>Tasks & notes</summary><div className="flex flex-wrap gap-2">{records.filter(other => other.meta.id !== meta.id && ['task', 'note'].includes(other.meta.kind)).map(other => <Toggle key={other.meta.id} type="button" variant="outline" size="sm" pressed={meta.related.includes(other.meta.id)} onPressedChange={() => toggle('related', other.meta.id)}>{other.meta.title}</Toggle>)}</div></details>}
+  </>
+  const recordActions = <>
+    {isTask(record) && <details className="agent-details"><summary>Agent handoff</summary><Button type="button" variant="outline" onClick={copyBrief}>{copied ? <Check/> : <Copy/>}{copied ? 'Copied' : 'Copy Agent Brief'}</Button><Textarea readOnly rows={8} aria-label="Agent brief" className="mt-3 font-mono text-xs" value={agentBrief(record, records, repository)}/></details>}
+    {!isNew && hasStatus && <details className="reading-manage"><summary>Record actions</summary><div className="grid gap-3">
+      <Button type="button" variant="outline" size="sm" disabled={busy || movedRemotely || !meta.title.trim()} onClick={handleConvert}><ArrowRightLeft/>{dirty ? 'Save & convert' : 'Convert'} to {meta.kind === 'task' ? 'note' : 'task'}</Button>
+      {meta.kind === 'note' && <Button type="button" variant="outline" onClick={() => {
+        const task = newRecord('task', meta.title)
+        task.meta = { ...task.meta, roles: [...meta.roles], people: [...meta.people], teams: [...meta.teams], topics: [...meta.topics], links: [...meta.links], related: [meta.id] }
+        open(task)
+      }}>Create linked task</Button>}
+    </div></details>}
+    {!isNew && <p className="file-path"><a href={`https://github.com/${repository}/blob/${encodeURIComponent(branch)}/${record.path}`} target="_blank" rel="noreferrer">{record.path} <ExternalLink size={12}/></a></p>}
+  </>
+
   return <main className="document-editor" aria-labelledby={headingId} onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !busy && !confirmation) { event.preventDefault(); close() }
   }}>
       <form onSubmit={handleSave} aria-busy={busy} className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {hasStatus && <MobileRecordStatus label={statusLabel} status={meta.status} disabled={busy} targetId={statusPickerId} onChangeRequested={showStatusPicker}/>}
-        <div ref={documentScroller} inert={busy} className="document-layout">
+        <div ref={documentScroller} inert={busy} className={`document-layout${hasStatus ? ' reading-desk-layout' : ''}`}>
+          {hasStatus ? <>
+            <div className="reading-toolbar"><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Workspace</Button><h2 id={headingId} ref={heading} tabIndex={-1} className="sr-only">{meta.kind} — {initial.meta.title || `New ${meta.kind}`}</h2></div>
+            <TaskNoteDetail record={record} records={records} update={update} setBody={body => setRecord(current => ({ ...current, body }))} open={open}
+              isNew={isNew} busy={busy} titleInput={titleInput} statusPickerId={statusPickerId} statusPicker={statusPicker} notices={notices} contextEditor={contextEditor} recordActions={recordActions} jiraConfig={jiraConfig} jira={jira}
+              captureType={isNew && <Tabs value={meta.kind} onValueChange={value => setRecord(current => {
+                const kind = value as 'task' | 'note'; const nextMeta = { ...current.meta, kind, id: current.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...current, meta: nextMeta, path: pathFor(nextMeta) }
+              })}><TabsList aria-label="Capture type"><TabsTrigger value="task">Task</TabsTrigger><TabsTrigger value="note">Note</TabsTrigger></TabsList></Tabs>}/>
+          </> : <>
           <article className="document-paper">
           <div className="flex items-center justify-between gap-4">
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Back to workspace</Button>
-            {isTask(record) && <Toggle type="button" aria-label="Keep in Focus" title="Keep in Focus" disabled={busy} pressed={meta.focus} onPressedChange={focus => update({ focus })} className="text-primary"><Star fill={meta.focus ? 'currentColor' : 'none'}/></Toggle>}
           </div>
           <h1 id={headingId} ref={heading} tabIndex={-1} className="eyebrow">{meta.kind} / Working document<span className="sr-only"> — {initial.meta.title || `New ${meta.kind}`}</span></h1>
-          {dirty && !isNew && <Notice className="mb-0">Unsaved draft restored or in progress. Save to update GitHub.</Notice>}
-          {storageError && <Notice className="mb-0">Device storage is unavailable. Keep this window open until your draft is saved.</Notice>}
-          {(error || conflict || changedRemotely) && <div ref={errorNotice}>
-          {error && <Notice destructive className="mb-0">{error}</Notice>}
-          {(conflict || changedRemotely) && <div className="conflict">
-            <h3>Compare before replacing</h3><p>Your draft remains in this document. Load the current GitHub version, then deliberately reconcile the changes.</p>
-            {movedRemotely && latest && <p>This record was converted to a {latest.meta.kind} in GitHub. Reconciling keeps that record type and location while preserving your draft content.</p>}
-            <Button type="button" variant="outline" disabled={busy} onClick={useLatest}>Load latest version</Button>
-            {changedRemotely && latest && <><details><summary>Latest GitHub content</summary><pre>{serializeRecord(latest)}</pre></details><Button type="button" variant="outline" onClick={() => setConfirmation('reconcile')}>I have reconciled my draft</Button></>}
-          </div>}
-          </div>}
-          {isNew && ['task', 'note'].includes(meta.kind) && <Tabs value={meta.kind} onValueChange={value => setRecord(r => {
-            const kind = value as 'task' | 'note'; const nextMeta = { ...r.meta, kind, id: r.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...r, meta: nextMeta, path: pathFor(nextMeta) }
-          })}><TabsList aria-label="Capture type"><TabsTrigger value="task">Task</TabsTrigger><TabsTrigger value="note">Note</TabsTrigger></TabsList></Tabs>}
+          {notices}
           <div><Label htmlFor="record-title" className="sr-only">Title</Label><Textarea id="record-title" ref={titleInput} required maxLength={300} rows={2} className="document-title min-h-24 resize-none border-transparent px-0 py-2 font-serif text-[28px] leading-tight font-normal tracking-tight shadow-none md:text-[35px]" value={meta.title} placeholder="What needs your attention?" onChange={e => update({ title: e.target.value })}/></div>
-          {isTask(record) && <div className="document-action"><Field label="Next action"><Input value={meta.next_action} placeholder="The next concrete step you can take" onChange={e => update({ next_action: e.target.value })}/></Field></div>}
           <section className="document-notes" aria-label="Notes and context">
             <div className="flex items-center justify-between gap-3"><Label htmlFor="record-body"><FileText size={16}/>Notes & context</Label><Button type="button" variant="ghost" size="sm" onClick={() => setEditing(!editing)}>{editing ? 'Preview' : 'Edit Markdown'}</Button></div>
             {editing ? <Textarea id="record-body" className="mt-3 min-h-64 resize-y border-transparent px-0 py-3 text-[15px] leading-loose shadow-none md:text-[15px]" rows={10} value={record.body} onChange={e => setRecord(r => ({ ...r, body: e.target.value }))} placeholder="Capture the conversation, decision, question, or useful context…"/> : <MarkdownBody body={record.body}/>}
@@ -209,40 +226,16 @@ export default function Editor({ initial, records, repository, branch, save, con
           })}</section>}
           <section className="document-sources" aria-label="Links and source context">
             <Field label="Links"><Textarea rows={2} value={meta.links.join('\n')} onChange={e => update({ links: e.target.value.split('\n') })} onBlur={() => update({ links: meta.links.map(s => s.trim()).filter(Boolean) })} placeholder="https://…"/></Field>
-            <p className="text-xs text-muted-foreground">One HTTP(S) URL per line.{jiraConfig && meta.kind !== 'note' && ` Jira tracking: ${jiraConfig.base_url}/browse/PROJECT-123. Save the task to include it in the next sync.`}</p>
-            {noteJiraKeys.length > 0 && <Notice className="mb-0 border-amber-300 bg-amber-50 [&_[data-slot=alert-description]]:text-amber-900"><strong>Jira links on notes are not synced.</strong><span>{noteJiraKeys.join(', ')} will not be fetched for this note. Convert it to a task to track these tickets. Only tasks not marked Done with links to your configured Jira instance are synced.</span></Notice>}
-            {jiraConfig && <JiraPanel record={record} config={jiraConfig} snapshot={jira} markReviewed={versions => update({ jira_seen: { ...meta.jira_seen, ...versions } })}/>}
+            <p className="text-xs text-muted-foreground">One HTTP(S) URL per line.</p>
           </section>
-          {isTask(record) && <details className="agent-details"><summary>Agent handoff</summary><Button type="button" variant="outline" onClick={copyBrief}>{copied ? <Check/> : <Copy/>}{copied ? 'Copied' : 'Copy Agent Brief'}</Button><Textarea readOnly rows={8} aria-label="Agent brief" className="mt-3 font-mono text-xs" value={agentBrief(record, records, repository)}/></details>}
-          {!isNew && <p className="file-path"><a href={`https://github.com/${repository}/blob/${encodeURIComponent(branch)}/${record.path}`} target="_blank" rel="noreferrer">{record.path} <ExternalLink size={12}/></a></p>}
+          {recordActions}
           </article>
           <aside className="document-properties" aria-label="Record properties">
            {meta.kind === 'person' && <div><Field label="Email"><Input type="email" value={typeof meta.email === 'string' ? meta.email : ''} onChange={event => update({ email: event.target.value })} placeholder="person@example.com"/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">Used for a Gravatar photo when available; otherwise initials are shown.</p></div>}
-          {hasStatus && <RecordStatusPicker label={statusLabel} id={statusPickerId} ref={statusPicker} status={meta.status} onChange={status => update({ status })} disabled={busy}/>}
-          {isTask(record) && <>
-            <ResponsibilityPicker value={meta.responsibility} onChange={responsibility => update({ responsibility })} disabled={busy}/>
-            <div className="document-property-fields">
-              <div><Field label="Follow-up"><Input type="date" value={meta.follow_up ?? ''} onChange={e => update({ follow_up: e.target.value || null })}/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">When to revisit</p></div>
-              <div><Field label="Due date"><Input type="date" value={meta.due ?? ''} onChange={e => update({ due: e.target.value || null })}/></Field><p className="mt-1.5 text-[11px] text-muted-foreground">An actual deadline</p></div>
-            </div>
-          </>}
           <h2 className="border-t pt-6">Connected context</h2>
-          <fieldset><legend>Roles</legend><div className="flex flex-wrap gap-2">{roles.map(role => <Toggle key={role} type="button" variant="outline" size="sm" pressed={meta.roles.includes(role)} onPressedChange={() => toggle('roles', role)}>{role}</Toggle>)}</div></fieldset>
-          {(['person', 'team', 'topic'] as const).map(kind => {
-            const field = kind === 'person' ? 'people' : kind === 'team' ? 'teams' : 'topics'
-            const options = entities(kind).filter(r => r.meta.id !== meta.id)
-            return options.length > 0 && <fieldset key={kind}><legend>{field}</legend><div className="flex flex-wrap gap-2">{options.map(option => <Toggle key={option.meta.id} type="button" variant="outline" size="sm" pressed={meta[field].includes(option.meta.id)} onPressedChange={() => toggle(field, option.meta.id)}>{option.meta.title}</Toggle>)}</div></fieldset>
-          })}
-          {!isNew && (meta.kind === 'task' || meta.kind === 'note') && <section className="grid gap-3 border-t pt-6">
-            <h2>Record type: {meta.kind === 'task' ? 'Task' : 'Note'}</h2><p className="text-xs text-muted-foreground">Convert while keeping its content, identity and connections.</p>
-            <Button type="button" variant="outline" size="sm" disabled={busy || movedRemotely || !meta.title.trim()} onClick={handleConvert}><ArrowRightLeft/>{dirty ? 'Save & convert' : 'Convert'} to {meta.kind === 'task' ? 'note' : 'task'}</Button>
-          </section>}
-          {meta.kind === 'note' && !isNew && <Button type="button" variant="outline" className="self-start" onClick={() => {
-            const task = newRecord('task', meta.title)
-            task.meta = { ...task.meta, roles: [...meta.roles], people: [...meta.people], teams: [...meta.teams], topics: [...meta.topics], links: [...meta.links], related: [meta.id] }
-            open(task)
-          }}>Create linked task</Button>}
+          {contextEditor}
           </aside>
+          </>}
         </div>
         <footer className="editor-footer document-footer">
           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => dirty ? setConfirmation('discard') : discard()}>{dirty || isNew ? 'Discard draft' : 'Close'}</Button>
