@@ -50,6 +50,7 @@ Conversion verifies the original blob SHA and destination, then updates the bran
 - Required: `schema`, `id`, `kind`, `title`, `created_at`, `updated_at`. Timestamps are ISO UTC strings. Titles are 1–300 characters.
 - `status`: `Inbox`, `Open`, `In Progress`, `Waiting`, `Done`. Notes use `Inbox` until reviewed; set `Open` or `Done` to file them. Wiki entries do not appear in task lists.
 - `focus`: independent of status. Completed tasks never appear in Today.
+- `pinned`: optional boolean, used by the Topics library to keep frequently visited topics on a pinned shelf. Saved with the topic in GitHub; absent means unpinned. Independent of task Focus and status.
 - `follow_up`: local calendar date to bring work back to attention. Due and overdue follow-ups stay visible until deliberately moved or cleared.
 - `due`: actual deadline, independent of follow-up. Today includes overdue deadlines and the next seven days.
 - `responsibility`: `Do`, `Follow up`, or `Observe`. This is the owner's action, not a replacement for an external assignee.
