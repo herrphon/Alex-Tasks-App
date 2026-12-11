@@ -16,7 +16,7 @@ The existing workspace shell and task detail component host five development-onl
 
 Every variant supports adding an HTTP(S) link, connecting existing records, and creating a synthetic record from a typed name. Remove connections with the row's × button. `Reset variant` restores that variant's starting fixture. New records are immediately connected; they are preview-only.
 
-Captured on branch `a-alexander-vonrenteln_ADVNTST/prototype-add-connections`. No implementation issue was supplied. Verdict: pending owner comparison; no winner promoted. Once selected, implement the chosen interaction properly and keep this branch as its source reference.
+Captured on branch `a-alexander-vonrenteln_ADVNTST/prototype-add-connections`. Verdict: the owner selected **B — Quick popover** on 2026-12-11 ("version b is perfect"). Implement the compact round plus and anchored search picker in production. Keep this branch as the primary source for all five explored interactions; the implementation PR will link back here.
 
 ## Verification
 
