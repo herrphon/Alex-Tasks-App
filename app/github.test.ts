@@ -62,6 +62,68 @@ describe('atomic task and note conversion', () => {
   })
 })
 
+describe('atomic creation of connected records', () => {
+  function fixture(options: { stale?: boolean; occupied?: boolean; race?: boolean; truncated?: boolean; fresh?: boolean; public?: boolean } = {}) {
+    const record = newRecord('task', 'Connect context', 'Original notes remain intact.\n')
+    if (!options.fresh) record.sha = 'observed-source'
+    record.meta.custom = { preserve: true }
+    const person = newRecord('person', 'Taylor Example')
+    const note = newRecord('note', 'Discussion')
+    record.meta.people = [person.meta.id]; record.meta.related = [note.meta.id]
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ private: !options.public }))
+      .mockResolvedValueOnce(response({ object: { sha: 'observed-head' } }))
+      .mockResolvedValueOnce(response({ tree: { sha: 'observed-tree' } }))
+      .mockResolvedValueOnce(response({ truncated: !!options.truncated, tree: [
+        ...(options.fresh ? [] : [{ path: record.path, sha: options.stale ? 'remote-edit' : record.sha, type: 'blob', mode: '100644' }]),
+        ...(options.occupied ? [{ path: person.path, sha: 'occupied', type: 'blob', mode: '100644' }] : []),
+        { path: 'data/notes/unrelated.md', sha: 'keep-this', type: 'blob', mode: '100644' },
+      ] }))
+      .mockResolvedValueOnce(response({ sha: 'saved-parent' }))
+      .mockResolvedValueOnce(response({ sha: 'saved-person' }))
+      .mockResolvedValueOnce(response({ sha: 'saved-note' }))
+      .mockResolvedValueOnce(response({ sha: 'new-tree' }))
+      .mockResolvedValueOnce(response({ sha: 'new-commit' }))
+      .mockResolvedValueOnce(options.race ? response({ message: 'Update is not a fast forward' }, 422) : response({ object: { sha: 'new-commit' } }))
+    return { record, creations: [person, note], request }
+  }
+  it.each([false, true])('publishes the parent and new records together (new parent: %s)', async fresh => {
+    const { record, creations, request } = fixture({ fresh })
+    const saved = await new GitHubStore(connection, request).saveConnected(record, creations)
+    expect(saved.map(item => item.sha)).toEqual(['saved-parent', 'saved-person', 'saved-note'])
+    expect(saved[0]).toMatchObject({ body: record.body, meta: { custom: { preserve: true }, people: record.meta.people, related: record.meta.related } })
+    const tree = JSON.parse(request.mock.calls[7][1]!.body as string)
+    expect(tree.base_tree).toBe('observed-tree')
+    expect(tree.tree.map((item: { path: string }) => item.path)).toEqual([record.path, ...creations.map(item => item.path)])
+    expect(JSON.parse(request.mock.calls[8][1]!.body as string).parents).toEqual(['observed-head'])
+    expect(JSON.parse(request.mock.calls[9][1]!.body as string)).toEqual({ sha: 'new-commit', force: false })
+    expect(record.sha).toBe(fresh ? undefined : 'observed-source')
+    expect(creations.every(item => !item.sha)).toBe(true)
+  })
+  it.each(['stale', 'occupied', 'truncated'] as const)('does not stage writes for %s data', async problem => {
+    const { record, creations, request } = fixture({ [problem]: true })
+    await expect(new GitHubStore(connection, request).saveConnected(record, creations)).rejects.toThrow()
+    expect(request).toHaveBeenCalledTimes(4)
+  })
+  it('rejects a competing branch update without forcing, retrying, or changing the draft', async () => {
+    const { record, creations, request } = fixture({ race: true })
+    await expect(new GitHubStore(connection, request).saveConnected(record, creations)).rejects.toBeInstanceOf(ConflictError)
+    expect(request).toHaveBeenCalledTimes(10)
+    expect(record.sha).toBe('observed-source')
+    expect(creations.every(item => !item.sha)).toBe(true)
+  })
+  it('rejects public repositories and unlinked or duplicate new records', async () => {
+    const { record, creations, request } = fixture({ public: true })
+    await expect(new GitHubStore(connection, request).saveConnected(record, creations)).rejects.toThrow('no longer private')
+    expect(request).toHaveBeenCalledTimes(1)
+    const unused = vi.fn<typeof fetch>()
+    const store = new GitHubStore(connection, unused)
+    await expect(store.saveConnected(record, [...creations, creations[0]])).rejects.toThrow('distinct')
+    await expect(store.saveConnected(record, [newRecord('team', 'Not linked')])).rejects.toThrow('linked')
+    expect(unused).not.toHaveBeenCalled()
+  })
+})
+
 describe('GitHub persistence', () => {
   it('does not bind native browser fetch to the store instance', async () => {
     let calls = 0

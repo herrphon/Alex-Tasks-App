@@ -82,6 +82,11 @@ export function demoStore(): Store {
       records = [...records.filter(r => r.meta.id !== record.meta.id), next]
       return next
     },
+    async saveConnected(record, creations) {
+      const saved = [record, ...creations].map(item => ({ ...item, sha: crypto.randomUUID(), meta: { ...item.meta, updated_at: new Date().toISOString() } }))
+      records = [...records.filter(item => !saved.some(next => next.meta.id === item.meta.id)), ...saved]
+      return saved
+    },
     async convert(record, kind) {
       const next = { ...convertRecord(record, kind), sha: crypto.randomUUID() }
       records = [...records.filter(r => r.meta.id !== record.meta.id), next]

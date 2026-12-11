@@ -211,8 +211,11 @@
   .reading-link-list { display: flex; flex-wrap: wrap; gap: 8px 12px; }
   .reading-link-list a { display: flex; align-items: center; gap: 3px; font-size: 11px; overflow-wrap: anywhere; }
   .reading-jira { margin-top: 16px; }
-  .reading-jira-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; font-size: 12px; }
-  .reading-jira-heading [data-slot=badge] { font-size: 9px; font-weight: 400; }
+  .reading-section-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .reading-section-heading h2 { display: flex; align-items: center; gap: 7px; flex: 1; margin: 0; font-size: 13px; }
+  .reading-relation-group .reading-section-heading h2 { font-size: 11px; }
+  .reading-connection-row, .reading-source-link { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .reading-connection-row > button:last-child:not(:first-child), .reading-source-link > button { color: var(--muted-foreground); }
   .reading-record-actions { margin-top: 24px; }
   .reading-record-actions .file-path { margin-top: 18px; }
   @media (max-width: 1180px) {

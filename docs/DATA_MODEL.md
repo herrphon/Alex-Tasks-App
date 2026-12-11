@@ -59,6 +59,8 @@ Conversion verifies the original blob SHA and destination, then updates the bran
 - `roles`: zero or more of `Architecture`, `People Management`, `Development`.
 - `people`, `teams`, `topics`: stable IDs of context records. `related` links other records, such as original notes or related tasks. Links are shown in both directions.
 - `links`: HTTP(S) source URLs. Jira browse links on open tasks select tickets for read-only synchronization. No external writes.
+- Task and note detail headings offer a compact **+** picker for source links and each connection kind. Existing connections, including incoming links, cannot be added twice. Removing a connection changes only this record's outgoing references; incoming connections are managed from their source record.
+- **Create & connect** stages a new record in the current recoverable draft. **Save changes** publishes the parent and all new connected records in one Git commit, checking the original parent blob SHA and requiring empty destinations. Discarding the draft or unlinking a staged record does not create an orphan. Draft-only records can be opened after saving.
 - `email`: optional person metadata, editable in the person editor. The directory uses its trimmed, lowercased SHA-256 hash to request a Gravatar image. Missing emails, missing images and failed requests fall back to initials. Original notes are never scanned for email addresses.
 - `jira_seen`: map of Jira issue key to last explicitly reviewed snapshot version. Marking a source reviewed never changes personal status, dates or original notes.
 - Optional `source` provenance records `url`, `number`, `state`, `parent`, `labels`. Source status does not set personal status. Additional source metadata is preserved at the top level.

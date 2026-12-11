@@ -184,7 +184,7 @@ export default function App() {
     forgetConnection(); setConnection(null); setStore(null); setSnapshot(null); setError(''); setTopicState(initialTopicLibraryState)
   }
   const capture = (kind: Kind = 'task') => open(newRecord(kind))
-  const persist = async (write: () => Promise<RecordFile>) => {
+  const persist = async (write: () => Promise<RecordFile | RecordFile[]>) => {
     if (!store) throw new Error('Connect to GitHub first')
     if (writeInFlight.current) throw new Error('Another save is in progress. Your draft is preserved; try again in a moment.')
     writeInFlight.current = true
@@ -192,16 +192,17 @@ export default function App() {
     setSaving(true); setNotice(null)
     try {
       const result = await write()
-      if (activeStore.current !== store) return result
+      const saved = Array.isArray(result) ? result : [result]
+      if (activeStore.current !== store) return saved[0]
       setSnapshot(previous => previous ? {
         ...previous,
-        records: [...previous.records.filter(r => r.meta.id !== result.meta.id), result],
+        records: [...previous.records.filter(r => !saved.some(item => item.meta.id === r.meta.id)), ...saved],
       } : previous)
       setNotice({ message: demoMode ? 'Saved in preview' : 'Saved to GitHub', sequence: ++saveSequence.current })
-      return result
+      return saved[0]
     } finally { writeInFlight.current = false; setSaving(false) }
   }
-  const save = (record: RecordFile) => persist(() => store!.save(record))
+  const save = (record: RecordFile, creations?: RecordFile[]) => persist(() => creations?.length ? store!.saveConnected(record, creations) : store!.save(record))
   const convert = (record: RecordFile, kind: 'task' | 'note') => persist(() => store!.convert(record, kind))
   const update = async (record: RecordFile, patch: Partial<RecordFile['meta']>) => {
     setError('')

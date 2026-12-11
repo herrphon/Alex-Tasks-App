@@ -24,7 +24,7 @@ export type Props = {
   records: RecordFile[]
   repository: string
   branch: string
-  save: (record: RecordFile) => Promise<RecordFile>
+  save: (record: RecordFile, creations?: RecordFile[]) => Promise<RecordFile>
   convert: (record: RecordFile, kind: ConvertibleKind) => Promise<RecordFile>
   refresh: () => Promise<void>
   close: () => void
@@ -43,18 +43,22 @@ export default function Editor({ initial, records, repository, branch, save, con
   const personCapture = emptyCapture && initial.meta.kind === 'note' && initial.meta.people.length === 1
     && [initial.meta.related, initial.meta.teams, initial.meta.topics, initial.meta.roles, initial.meta.links].every(values => !values.length)
   const draftKey = `alex-tasks:draft:v1:${repository}:${branch}:${blankCapture ? 'capture' : personCapture ? `person-note:${initial.meta.people[0]}` : initial.meta.id}`
-  const [record, setRecord] = useState<RecordFile>(() => {
+  const [restored] = useState(() => {
     try {
       const saved = sessionStorage.getItem(draftKey)
       if (saved) {
-        const parsed = JSON.parse(saved) as RecordFile
+        const { pendingConnections = [], ...parsed } = JSON.parse(saved) as RecordFile & { pendingConnections?: RecordFile[] }
         // Validate stored drafts without rejecting a deliberately blank capture title.
         serializeRecord({ ...parsed, meta: { ...parsed.meta, title: parsed.meta.title || 'Untitled draft' } })
-        return parsed
+        for (const pending of pendingConnections) { serializeRecord(pending); if (pending.sha) throw new Error('Expected a new connection') }
+        return { record: parsed, pendingConnections }
       }
     } catch { /* The original record remains available if storage is unavailable. */ }
-    return structuredClone(initial)
+    return { record: structuredClone(initial), pendingConnections: [] as RecordFile[] }
   })
+  const [record, setRecord] = useState<RecordFile>(restored.record)
+  const [pendingConnections, setPendingConnections] = useState<RecordFile[]>(restored.pendingConnections)
+  const allRecords = [...records, ...pendingConnections.filter(pending => !records.some(saved => saved.meta.id === pending.meta.id))]
   const [editing, setEditing] = useState(true)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
@@ -70,7 +74,7 @@ export default function Editor({ initial, records, repository, branch, save, con
   const titleInput = useRef<HTMLTextAreaElement>(null)
   const errorNotice = useRef<HTMLDivElement>(null)
   const starting = useRef(JSON.stringify(initial))
-  const dirty = !!initialUnsaved || JSON.stringify(record) !== starting.current
+  const dirty = !!initialUnsaved || pendingConnections.length > 0 || JSON.stringify(record) !== starting.current
   const draftStored = useRef(dirty)
   const saved = useRef(false)
   const meta = record.meta
@@ -88,21 +92,31 @@ export default function Editor({ initial, records, repository, branch, save, con
   useEffect(() => {
     if (saved.current || !dirty && !draftStored.current) return
     try {
-      if (dirty) sessionStorage.setItem(draftKey, JSON.stringify(record))
+      if (dirty) sessionStorage.setItem(draftKey, JSON.stringify({ ...record, ...(pendingConnections.length ? { pendingConnections } : {}) }))
       else sessionStorage.removeItem(draftKey)
       draftStored.current = dirty
     }
     catch { setStorageError(true) }
-  }, [record, draftKey, dirty])
+  }, [record, pendingConnections, draftKey, dirty])
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = '' } }
     window.addEventListener('beforeunload', guard)
     return () => window.removeEventListener('beforeunload', guard)
   }, [dirty])
 
-  const update = (values: Partial<Meta>) => setRecord(current => ({ ...current, meta: { ...current.meta, ...values } }))
-  const related = records.filter(other => other.meta.id !== meta.id && connected(record, other))
-  const entities = (kind: Kind) => records.filter(r => r.meta.kind === kind).sort((a, b) => a.meta.title.localeCompare(b.meta.title))
+  const update = (values: Partial<Meta>) => {
+    const next = { ...record, meta: { ...record.meta, ...values } }
+    setRecord(next)
+    setPendingConnections(current => current.filter(other => connected(next, other)))
+  }
+  const createConnection = (kind: Kind, title: string) => {
+    const created = newRecord(kind, title)
+    const field = kind === 'person' ? 'people' : kind === 'team' ? 'teams' : kind === 'topic' ? 'topics' : 'related'
+    setPendingConnections(current => [...current, created])
+    setRecord(current => ({ ...current, meta: { ...current.meta, [field]: [...current.meta[field], created.meta.id] } }))
+  }
+  const related = allRecords.filter(other => other.meta.id !== meta.id && connected(record, other))
+  const entities = (kind: Kind) => allRecords.filter(r => r.meta.kind === kind).sort((a, b) => a.meta.title.localeCompare(b.meta.title))
   const toggle = (key: 'roles' | 'people' | 'teams' | 'topics' | 'related', value: string) => {
     const values = meta[key] as string[]
     update({ [key]: values.includes(value) ? values.filter(v => v !== value) : [...values, value] })
@@ -118,7 +132,8 @@ export default function Editor({ initial, records, repository, branch, save, con
     setRecord(next)
     setBusy(true); setError(''); setConflict(false)
     try {
-      await save(next)
+      if (pendingConnections.length) await save(next, pendingConnections)
+      else await save(next)
       saved.current = true
       sessionStorage.removeItem(draftKey)
       close()
@@ -135,7 +150,12 @@ export default function Editor({ initial, records, repository, branch, save, con
     const kind = meta.kind === 'note' ? 'task' : 'note'
     setBusy(true); setError(''); setConflict(false)
     try {
-      const result = await convert({ ...record, meta: { ...meta, links: meta.links.map(link => link.trim()).filter(Boolean) } }, kind)
+      let next = { ...record, meta: { ...meta, links: meta.links.map(link => link.trim()).filter(Boolean) } }
+      if (pendingConnections.length) {
+        next = await save(next, pendingConnections)
+        setRecord(next); setPendingConnections([]); starting.current = JSON.stringify(next)
+      }
+      const result = await convert(next, kind)
       saved.current = true
       sessionStorage.removeItem(draftKey)
       open(result)
@@ -181,7 +201,7 @@ export default function Editor({ initial, records, repository, branch, save, con
       const options = entities(kind).filter(r => r.meta.id !== meta.id)
       return options.length > 0 && <fieldset key={kind}><legend>{field}</legend><div className="flex flex-wrap gap-2">{options.map(option => <Toggle key={option.meta.id} type="button" variant="outline" size="sm" pressed={meta[field].includes(option.meta.id)} onPressedChange={() => toggle(field, option.meta.id)}>{option.meta.title}</Toggle>)}</div></fieldset>
     })}
-    {hasStatus && <details><summary>Tasks & notes</summary><div className="flex flex-wrap gap-2">{records.filter(other => other.meta.id !== meta.id && ['task', 'note'].includes(other.meta.kind)).map(other => <Toggle key={other.meta.id} type="button" variant="outline" size="sm" pressed={meta.related.includes(other.meta.id)} onPressedChange={() => toggle('related', other.meta.id)}>{other.meta.title}</Toggle>)}</div></details>}
+    {hasStatus && <details><summary>Tasks & notes</summary><div className="flex flex-wrap gap-2">{allRecords.filter(other => other.meta.id !== meta.id && ['task', 'note'].includes(other.meta.kind)).map(other => <Toggle key={other.meta.id} type="button" variant="outline" size="sm" pressed={meta.related.includes(other.meta.id)} onPressedChange={() => toggle('related', other.meta.id)}>{other.meta.title}</Toggle>)}</div></details>}
   </>
   const recordActions = <>
     {isTask(record) && <details className="agent-details"><summary>Agent handoff</summary><Button type="button" variant="outline" onClick={copyBrief}>{copied ? <Check/> : <Copy/>}{copied ? 'Copied' : 'Copy Agent Brief'}</Button><Textarea readOnly rows={8} aria-label="Agent brief" className="mt-3 font-mono text-xs" value={agentBrief(record, records, repository)}/></details>}
@@ -204,7 +224,7 @@ export default function Editor({ initial, records, repository, branch, save, con
         <div ref={documentScroller} inert={busy} className={`document-layout${hasStatus ? ' reading-desk-layout' : ''}`}>
           {hasStatus ? <>
             <div className="reading-toolbar"><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Workspace</Button><h2 id={headingId} ref={heading} tabIndex={-1} className="sr-only">{meta.kind} — {initial.meta.title || `New ${meta.kind}`}</h2></div>
-            <TaskNoteDetail record={record} records={records} update={update} setBody={body => setRecord(current => ({ ...current, body }))} open={open}
+            <TaskNoteDetail record={record} records={allRecords} update={update} setBody={body => setRecord(current => ({ ...current, body }))} open={open} createConnection={createConnection} pendingIds={pendingConnections.map(other => other.meta.id)}
               isNew={isNew} busy={busy} titleInput={titleInput} statusPickerId={statusPickerId} statusPicker={statusPicker} notices={notices} contextEditor={contextEditor} recordActions={recordActions} jiraConfig={jiraConfig} jira={jira}
               captureType={isNew && <Tabs value={meta.kind} onValueChange={value => setRecord(current => {
                 const kind = value as 'task' | 'note'; const nextMeta = { ...current.meta, kind, ...(kind === 'note' ? { note_status: current.meta.note_status ?? 'Draft' as const } : {}), id: current.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...current, meta: nextMeta, path: pathFor(nextMeta) }
