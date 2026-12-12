@@ -9,6 +9,14 @@ const team = { ...newRecord('team', 'Example Team'), sha: 'team-blob' }
 const records = [task, person, team]
 
 describe('portable workspace locations', () => {
+  it('restores Kanban layout, grouping and focus with an opaque editor return context', async () => {
+    const state = { ...workspaceLocation('Kanban'), boardLayout: 'matrix' as const, boardGrouping: 'people' as const, boardFocus: true, team: team.meta.id, query: 'private search', editor: editorLocation(task) }
+    const hash = await locationHash(state)
+    expect(hash).toMatch(/^#kanban\?layout=matrix&group=people&focus=true&team=[a-f0-9]{64}&record=[a-f0-9]{64}$/)
+    expect(await resolveLocation(hash, records)).toEqual({ ...state, query: '' })
+    expect(await resolveLocation('#kanban?layout=unknown&group=unknown&focus=no', records)).toEqual(workspaceLocation('Kanban'))
+    expect(await locationHash({ ...state, view: 'Today', editor: null })).toBe('#today')
+  })
   it.each(views)('restores the %s section', async view => {
     expect(await resolveLocation(await locationHash(workspaceLocation(view)), records)).toEqual(workspaceLocation(view))
   })

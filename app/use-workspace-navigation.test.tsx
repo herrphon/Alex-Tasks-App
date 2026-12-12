@@ -55,6 +55,25 @@ afterEach(async () => {
 })
 
 describe('workspace history integration', () => {
+  it('keeps Kanban filters and search across layout changes, saves and editor return', async () => {
+    await render(records)
+    await act(async () => {
+      navigation.navigate('Kanban')
+      navigation.setQuery('private search')
+      navigation.filter('role', 'Architecture')
+      navigation.setBoard({ boardLayout: 'matrix', boardGrouping: 'teams', boardFocus: true })
+      navigation.open(task)
+    })
+    await settled(() => expect(window.location.hash).toContain('record='))
+    expect(window.location.hash).not.toContain('private')
+    await render([{ ...task, sha: 'saved-blob' }, person])
+    await act(async () => navigation.close(navigation.editor!))
+    expect(navigation).toMatchObject({ view: 'Kanban', query: 'private search', role: 'Architecture', boardLayout: 'matrix', boardGrouping: 'teams', boardFocus: true })
+    await settled(() => expect(window.location.hash).toBe('#kanban?layout=matrix&group=teams&focus=true&role=Architecture'))
+    await act(async () => navigation.setBoard({ boardLayout: 'swimlanes' }))
+    expect(navigation.query).toBe('private search')
+    expect(navigation.boardGrouping).toBe('teams')
+  })
   it('keeps a deep link intact before connection and resolves it after loading', async () => {
     const hash = `#people?person=${await recordReference(person.meta.id)}`
     window.history.replaceState(null, '', hash)
