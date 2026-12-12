@@ -67,7 +67,7 @@ describe('Today presentation', () => {
     expect(section('Inbox')?.textContent).toContain(draft.meta.title)
     expect(section('Inbox')?.textContent).not.toContain(filed.meta.title)
     expect(section('Inbox')?.textContent).not.toContain(archived.meta.title)
-    await act(async () => (container.querySelector('.nav-link:nth-child(4)') as HTMLButtonElement).click())
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.nav-link')].find(button => button.textContent === 'Notes')!.click())
     const titles = () => [...container.querySelectorAll('.task-title')].map(element => element.textContent)
     expect(titles().sort()).toEqual([draft.meta.title, filed.meta.title].sort())
     expect(container.querySelector('.task-row.completed')).toBeNull()

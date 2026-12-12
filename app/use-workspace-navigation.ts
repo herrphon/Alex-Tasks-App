@@ -89,6 +89,7 @@ export function useWorkspaceNavigation(records: RecordFile[] | null) {
   const filter = (key: 'status' | 'role' | 'team', value: string) => change({ ...current.current, [key]: value }, 'replace')
   const selectPerson = (id: string) => change({ ...current.current, selectedPerson: id, message: '' })
   const setQuery = (query: string) => apply({ ...current.current, query })
+  const setBoard = (patch: Partial<Pick<WorkspaceLocation, 'boardLayout' | 'boardGrouping' | 'boardFocus'>>) => change({ ...current.current, ...patch }, 'replace')
 
-  return { ...state, restoring, navigate, open, close, openFromEditor, filter, selectPerson, setQuery }
+  return { ...state, restoring, navigate, open, close, openFromEditor, filter, selectPerson, setQuery, setBoard }
 }

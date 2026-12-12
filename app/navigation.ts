@@ -1,6 +1,7 @@
 import { noteStatuses, roles, statuses, type Kind, type RecordFile } from './model'
+import { boardGroups, boardLayouts, type BoardGrouping, type BoardLayout } from './kanban'
 
-export const views = ['Today', 'Inbox', 'Tasks', 'Notes', 'People', 'Teams', 'Topics'] as const
+export const views = ['Today', 'Inbox', 'Kanban', 'Tasks', 'Notes', 'People', 'Teams', 'Topics'] as const
 export type View = typeof views[number]
 export type EditorLocation = { record: RecordFile; isNew: boolean; key: string; pending?: boolean }
 export type WorkspaceLocation = {
@@ -12,10 +13,13 @@ export type WorkspaceLocation = {
   editor: EditorLocation | null
   query: string
   message: string
+  boardLayout: BoardLayout
+  boardGrouping: BoardGrouping
+  boardFocus: boolean
 }
 
 export function workspaceLocation(view: View = 'Today'): WorkspaceLocation {
-  return { view, status: 'Active', role: 'All roles', team: 'All teams', selectedPerson: '', editor: null, query: '', message: '' }
+  return { view, status: 'Active', role: 'All roles', team: 'All teams', selectedPerson: '', editor: null, query: '', message: '', boardLayout: 'swimlanes', boardGrouping: 'roles', boardFocus: false }
 }
 
 export function editorLocation(record: RecordFile, pending = false): EditorLocation {
@@ -31,6 +35,11 @@ export async function recordReference(id: string): Promise<string> {
 
 export async function locationHash(state: WorkspaceLocation): Promise<string> {
   const params = new URLSearchParams()
+  if (state.view === 'Kanban') {
+    if (state.boardLayout !== 'swimlanes') params.set('layout', state.boardLayout)
+    if (state.boardGrouping !== 'roles') params.set('group', state.boardGrouping)
+    if (state.boardFocus) params.set('focus', 'true')
+  }
   if (['Tasks', 'Notes'].includes(state.view) && state.status !== 'Active') params.set('status', state.status)
   if (state.view !== 'Today' && state.role !== 'All roles') params.set('role', state.role)
   if (!['Today', 'Teams'].includes(state.view) && state.team !== 'All teams') params.set('team', await recordReference(state.team))
@@ -52,6 +61,11 @@ export async function resolveLocation(hash: string, records: RecordFile[]): Prom
     return state
   }
   const params = new URLSearchParams(search)
+  if (state.view === 'Kanban') {
+    state.boardLayout = boardLayouts.find(value => value === params.get('layout')) ?? 'swimlanes'
+    state.boardGrouping = boardGroups.find(value => value === params.get('group')) ?? 'roles'
+    state.boardFocus = params.get('focus') === 'true'
+  }
   const messages: string[] = []
   const references = new Map(await Promise.all(records.map(async record => [await recordReference(record.meta.id), record] as const)))
   const record = references.get(params.get('record') ?? '')
