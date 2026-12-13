@@ -14,6 +14,9 @@ import { type JiraConfig, type JiraSnapshot } from './jira'
 import { MobileRecordStatus } from './components/record-status-picker'
 import { MarkdownBody } from './components/markdown-body'
 import { TaskNoteDetail } from './components/task-note-detail'
+import { AssignmentPanel } from './components/assignment-panel'
+import type { AssignmentClient } from './assignment-types'
+import type { AssignmentReads } from './use-assignments'
 
 const recordIcons = {
   task: LayoutList, note: MessageSquare, person: Users, team: Folder, topic: BookOpen,
@@ -33,9 +36,13 @@ export type Props = {
   initialUnsaved?: boolean
   jiraConfig?: JiraConfig
   jira?: JiraSnapshot
+  assignmentClient?: AssignmentClient
+  assignmentReads?: AssignmentReads
+  assignmentsLoading?: boolean
+  refreshAssignments?: () => Promise<void>
 }
 
-export default function Editor({ initial, records, repository, branch, save, convert, refresh, close, open, isNew, initialUnsaved, jiraConfig, jira }: Props) {
+export default function Editor({ initial, records, repository, branch, save, convert, refresh, close, open, isNew, initialUnsaved, jiraConfig, jira, assignmentClient, assignmentReads = {}, assignmentsLoading = false, refreshAssignments }: Props) {
   // Blank captures and person-linked notes have recoverable slots; other prefilled records keep their own draft.
   const emptyCapture = isNew && ['task', 'note'].includes(initial.meta.kind) && !initial.meta.title && !initial.body
   const blankCapture = emptyCapture
@@ -172,6 +179,13 @@ export default function Editor({ initial, records, repository, branch, save, con
   const latest = records.find(r => r.meta.id === meta.id)
   const changedRemotely = !!latest && latest.sha !== record.sha
   const movedRemotely = !!latest && latest.path !== record.path
+  const saveAssignment = async (next: RecordFile) => {
+    const result = await save(next)
+    starting.current = JSON.stringify(result)
+    setRecord(result)
+    try { sessionStorage.removeItem(draftKey); draftStored.current = false } catch { setStorageError(true) }
+    return result
+  }
   const showStatusPicker = () => {
     const picker = statusPicker.current
     const scroller = documentScroller.current
@@ -204,6 +218,7 @@ export default function Editor({ initial, records, repository, branch, save, con
     {hasStatus && <details><summary>Tasks & notes</summary><div className="flex flex-wrap gap-2">{allRecords.filter(other => other.meta.id !== meta.id && ['task', 'note'].includes(other.meta.kind)).map(other => <Toggle key={other.meta.id} type="button" variant="outline" size="sm" pressed={meta.related.includes(other.meta.id)} onPressedChange={() => toggle('related', other.meta.id)}>{other.meta.title}</Toggle>)}</div></details>}
   </>
   const recordActions = <>
+    {isTask(record) && assignmentClient && refreshAssignments && <AssignmentPanel record={record} records={records} repository={repository} branch={branch} client={assignmentClient} reads={assignmentReads} refreshing={assignmentsLoading} refresh={refreshAssignments} save={saveAssignment} disabled={busy || dirty || changedRemotely || !!isNew || !record.sha} setBusy={setBusy}/>}
     {isTask(record) && <details className="agent-details"><summary>Agent handoff</summary><Button type="button" variant="outline" onClick={copyBrief}>{copied ? <Check/> : <Copy/>}{copied ? 'Copied' : 'Copy Agent Brief'}</Button><Textarea readOnly rows={8} aria-label="Agent brief" className="mt-3 font-mono text-xs" value={agentBrief(record, records, repository)}/></details>}
     {!isNew && hasStatus && <details className="reading-manage"><summary>Record actions</summary><div className="grid gap-3">
       <Button type="button" variant="outline" size="sm" disabled={busy || movedRemotely || !meta.title.trim()} onClick={handleConvert}><ArrowRightLeft/>{dirty ? 'Save & convert' : 'Convert'} to {meta.kind === 'task' ? 'note' : 'task'}</Button>

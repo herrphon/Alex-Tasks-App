@@ -1,6 +1,7 @@
 import { parse, stringify } from 'yaml'
 import { z } from 'zod'
 import type { JiraConfig, JiraSnapshot } from './jira'
+import { assignmentsSchema, workModes } from './assignment-types'
 
 export const statuses = ['Inbox', 'Open', 'In Progress', 'Waiting', 'Done'] as const
 export const noteStatuses = ['Draft', 'Filed', 'Archived'] as const
@@ -41,6 +42,8 @@ export const recordSchema = z.object({
   jira_seen: z.record(z.string(), z.string()).default({}),
   responsibility: z.enum(['Do', 'Follow up', 'Observe']).default('Do'),
   next_action: z.string().default(''),
+  work_mode: z.enum(workModes).optional(),
+  assignments: assignmentsSchema.optional(),
   source: z.object({
     url: link, number: z.number().int().positive(), state: z.string(),
     parent: z.number().int().positive().nullable().default(null),

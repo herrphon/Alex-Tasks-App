@@ -16,6 +16,8 @@ import { TaskStatusIcon } from './components/task-status-icon'
 import { useWorkspaceNavigation } from './use-workspace-navigation'
 import type { View } from './navigation'
 import { initialTopicLibraryState } from './topics'
+import { useAssignments } from './use-assignments'
+import { AssignmentReviewQueue } from './components/assignment-review-queue'
 
 const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
@@ -52,7 +54,7 @@ function Login({ connect }: { connect: (connection: Connection) => Promise<void>
       <Field label="Data repository"><Input value={repository} onChange={e => setRepository(e.target.value)} required placeholder="owner/repository" autoCapitalize="none" autoCorrect="off" spellCheck={false}/></Field>
       <Field label="Branch"><Input value={branch} onChange={e => setBranch(e.target.value)} required autoCapitalize="none" spellCheck={false}/></Field>
       <div className="grid gap-2"><Field label="Fine-grained access token"><Input type="password" value={token} onChange={e => setToken(e.target.value)} required autoComplete="off" placeholder="github_pat_…" spellCheck={false}/></Field>
-        <p className="text-xs leading-relaxed text-muted-foreground">Select only your data repository and grant Contents: read and write. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Create token <ArrowRight size={12}/></a></p>
+        <p className="text-xs leading-relaxed text-muted-foreground">Select your private data repository and grant Contents: read and write. For agent assignments, also grant Issues: read and write. Reading linked issues in other repositories requires access to those repositories. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Create token <ArrowRight size={12}/></a></p>
       </div>
       <div className="grid gap-2"><div className="flex items-center gap-2.5"><Checkbox id="remember-device" checked={remember} onCheckedChange={checked => setRemember(checked === true)}/><Label htmlFor="remember-device">Remember on this device</Label></div>
         <p className="text-xs text-muted-foreground">{remember ? 'The token stays in this browser’s local storage until you disconnect.' : 'The token lasts for this browser tab’s session.'}</p>
@@ -126,6 +128,7 @@ export default function App() {
   const revision = useRef(0)
   const writeInFlight = useRef(false)
   const records = snapshot?.records ?? []
+  const assignments = useAssignments(store?.assignments, records, snapshot?.loadedAt)
   const sections = useMemo(() => todaySections(records, today, record => hasJiraUpdate(record, snapshot?.jiraConfig, snapshot?.jira)), [records, today, snapshot?.jiraConfig, snapshot?.jira])
   const closed = useMemo(() => closedTasks(records), [records])
 
@@ -241,7 +244,7 @@ export default function App() {
       {snapshot && restoring ? <main className="loading-state" role="status">Restoring your location…</main> : editor ? <Suspense fallback={<main className="loading-state" role="status">Opening editor…</main>}><Editor key={editor.key} initial={editor.record} records={records} repository={connection.repository} branch={connection.branch} save={save} convert={convert} refresh={refresh}
         close={() => close(editor)}
         open={next => openFromEditor(editor, next)}
-        isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira}/></Suspense> : <>
+        isNew={editor.isNew} initialUnsaved={editor.pending} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} assignmentClient={store?.assignments} assignmentReads={assignments.entries} assignmentsLoading={assignments.loading} refreshAssignments={assignments.refresh}/></Suspense> : <>
       <main className={cn('main-content', view === 'Kanban' && 'kanban-host')}>{view !== 'Kanban' && <div className="page-heading"><div>{view === 'Today' && <span className="eyebrow">{date}</span>}<h1>{view}</h1></div><Button variant="outline" className="heading-add" onClick={() => capture(view in kindFor ? kindFor[view as keyof typeof kindFor] : view === 'Notes' ? 'note' : 'task')}><Plus/>{view in kindFor ? `New ${kindFor[view as keyof typeof kindFor]}` : view === 'Notes' ? 'New Note' : view === 'Tasks' ? 'New Task' : 'Quick Capture'}</Button></div>}
         {connection.repository === 'demo/workspace' && <Notice>Development preview · synthetic data · changes stay in memory</Notice>}
         {error && <Notice destructive><div className="flex w-full items-center justify-between gap-3">{error}<Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Dismiss error"><X/></Button></div></Notice>}
@@ -255,6 +258,7 @@ export default function App() {
               {sections.followUps.length > 0 && <Section title="Follow-ups" icon={<Clock3 size={18}/>} count={sections.followUps.length} hint="Today & overdue">{rows(sections.followUps, '')}</Section>}
               {sections.dueSoon.length > 0 && <Section title="Due Soon" icon={<CircleCheck size={18}/>} count={sections.dueSoon.length} hint="Next 7 days & overdue">{rows(sections.dueSoon, '')}</Section>}
               {sections.jiraUpdates.length > 0 && <Section title="Jira Updates" icon={<RefreshCw size={18}/>} count={sections.jiraUpdates.length} hint="Review your next step">{rows(sections.jiraUpdates, '')}</Section>}
+              {store?.assignments && <AssignmentReviewQueue records={records} reads={assignments.entries} loading={assignments.loading} refresh={assignments.refresh} open={open}/>}
               {recentlyClosed(closed)}
             </div><div className="today-secondary"><Section title="Inbox" icon={<Inbox size={18}/>} count={sections.inbox.length}>
               <p className="px-5 pt-4 pb-2 text-xs text-muted-foreground">A landing place, not another to-do list.</p>
