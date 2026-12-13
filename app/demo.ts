@@ -1,6 +1,8 @@
 import { addDays, convertRecord, localDate, newRecord, type RecordFile } from './model'
 import { type Store } from './github'
 import { jiraConfigSchema, type JiraSnapshot } from './jira'
+import type { AssignmentIssue } from './assignment-types'
+import { issueUrl, requestMarker } from './assignments'
 
 // Synthetic development fixtures only. Vite eliminates this module from production.
 export function demoStore(): Store {
@@ -29,6 +31,8 @@ export function demoStore(): Store {
   const review = newRecord('task', 'Review the architecture proposal', '## Outcome\nA short recommendation and the questions still worth asking.')
   review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['Architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
   review.meta.links = ['https://jira.example.test/browse/DEMO-42', 'https://jira.example.test/browse/PLATFORM-128']
+  review.meta.work_mode = 'Collaborative'
+  review.meta.assignments = [{ request_id: crypto.randomUUID(), requested_at: new Date().toISOString(), repository: 'demo/workspace', phase: 'linked', issue_number: 1 }]
   const followUp = newRecord('task', 'Follow up on the environment request', 'Waiting for an answer from the service desk.')
   followUp.meta = { ...followUp.meta, status: 'Waiting', responsibility: 'Follow up', follow_up: addDays(today, -1), teams: [team.meta.id], next_action: 'Ask whether the missing details are enough' }
   followUp.meta.links = ['https://jira.example.test/browse/DEMO-1']
@@ -63,6 +67,10 @@ export function demoStore(): Store {
   libraryTopics[0].meta.related = [followUp.meta.id, check.meta.id, note.meta.id, topic.meta.id]
   let records = [team, person, topic, ...libraryTopics, product, robin, casey, morgan, ...conversations, review, followUp, conversation, check, note, idea, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
   const now = new Date().toISOString()
+  const issues = new Map<number, AssignmentIssue>([[1, {
+    number: 1, title: 'Compare the two architecture options', body: 'Synthetic assignment context.', url: issueUrl('demo/workspace', 1), state: 'open', stateReason: null, updatedAt: now, fetchedAt: now,
+    report: { attempt: 'demo-run-1', outcome: 'ready_for_review', author: 'example-agent', createdAt: now, url: `${issueUrl('demo/workspace', 1)}#issuecomment-1`, body: '## Result\n\nThe comparison is ready.\n\n## Deliverables\n\nA recommendation to start with the simpler option.\n\n## Verification\n\nChecked the two proposals against the acceptance criteria.\n\n## Open questions\n\nConfirm the operational owner before proceeding.' },
+  }]])
   const jiraConfig = jiraConfigSchema.parse({ schema: 1, base_url: 'https://jira.example.test' })
   const jira: JiraSnapshot = {
     schema: 1, base_url: jiraConfig.base_url, state: 'ready', last_attempt_at: now, last_success_at: now, run_url: null, error: null,
@@ -76,6 +84,20 @@ export function demoStore(): Store {
     } },
   }
   return {
+    assignments: {
+      async checkCreate() {},
+      async create(title, body) {
+        const number = issues.size + 1
+        const issue: AssignmentIssue = { number, title, body, url: issueUrl('demo/workspace', number), state: 'open', stateReason: null, updatedAt: new Date().toISOString(), fetchedAt: new Date().toISOString() }
+        issues.set(number, issue)
+        return structuredClone(issue)
+      },
+      async find(request, parentId) { return [...issues.values()].find(issue => issue.body.startsWith(requestMarker(request, parentId))) },
+      async read(repository, number) {
+        if (repository !== 'demo/workspace' || !issues.has(number)) throw new Error('This synthetic issue is not available in the preview.')
+        return { ...structuredClone(issues.get(number)!), fetchedAt: new Date().toISOString() }
+      },
+    },
     async load() { return { records: structuredClone(records), warnings: [], commit: 'demo', loadedAt: new Date().toISOString(), jiraConfig, jira } },
     async save(record: RecordFile) {
       const next = { ...record, sha: crypto.randomUUID(), meta: { ...record.meta, updated_at: new Date().toISOString() } }

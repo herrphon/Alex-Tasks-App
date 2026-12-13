@@ -8,6 +8,8 @@ The interface uses **shadcn/ui (Radix)** with **Tailwind CSS v4**, React 19, Typ
 
 Open <https://blog.phon.name/Alex-Tasks-App/> (the hosting account's Pages domain). Enter your private data repository (`owner/repository`), branch (`main`), and a fine-grained GitHub personal access token with **Contents: read and write** for that repository only. Use the GitHub identity that can access the data; it need not be the account hosting the application. An organization may require token approval.
 
+For [agent assignments](docs/AGENT_ASSIGNMENTS.md), also grant **Issues: read and write** on the data repository. Reading existing assignments in another repository requires access to its issues.
+
 `Remember on this device` uses localStorage. Otherwise the connection lasts for the current tab session. `Disconnect` removes the stored connection and clears loaded content from the app. Tokens are sent only to `api.github.com`. Never commit a token or place one in a Pages build or URL. Project Pages paths on the same hostname share a browser origin; use a dedicated hostname if you host other applications there.
 
 On iPhone, open in Safari and use **Share → Add to Home Screen**. This is an online application, not an offline-synchronized store. Unsaved editor drafts survive reopening the editor in the same tab session; confirmed saves live in GitHub.
@@ -35,6 +37,7 @@ Free-text search, unsaved captures/edits, scroll positions and temporary UI stat
 - Markdown notes and wiki, safe preview, direct GitHub editing, stale-write detection.
 - [Preview-first task and note details](docs/DETAIL_VIEW.md): compact status/responsibility controls, grouped connections, and expanded source tickets below the document.
 - Agent briefs and a shared human/agent file contract.
+- [Linked agent assignments](docs/AGENT_ASSIGNMENTS.md): editable issue briefs, explicit native Copilot/Orca dispatch, interrupted-creation recovery, optional work mode, and result review on Today and the parent task. Accept assignments in GitHub; personal completion remains independent.
 - Note ↔ task conversion in one Git commit, preserving record IDs and linked context; explicit Jira-sync notices on notes.
 - No application backend, analytics, remote fonts, or public data snapshot.
 

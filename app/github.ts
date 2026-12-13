@@ -1,9 +1,12 @@
 import { convertRecord, parseRecord, serializeRecord, type ConvertibleKind, type RecordFile, type Snapshot } from './model'
 import { jiraConfigPath, jiraSnapshotPath, jiraConfigSchema, jiraSnapshotSchema } from './jira'
 import { clearAllBlobCaches, createIndexedDbBlobCache, type BlobCache } from './blob-cache'
+import { GitHubAssignments } from './github-assignments'
+import type { AssignmentClient } from './assignment-types'
 
 export type Connection = { repository: string; branch: string; token: string; remember: boolean }
 export interface Store {
+  assignments?: AssignmentClient
   load(): Promise<Snapshot>
   save(record: RecordFile): Promise<RecordFile>
   saveConnected(record: RecordFile, creations: RecordFile[]): Promise<RecordFile[]>
@@ -25,6 +28,7 @@ const graphqlBatchSize = 100
 const restBlobBatchSize = 6
 
 export class GitHubStore implements Store {
+  readonly assignments: AssignmentClient
   private base: string
   private owner: string
   private repoName: string
@@ -42,6 +46,7 @@ export class GitHubStore implements Store {
     this.owner = owner
     this.repoName = repoName
     this.base = `https://api.github.com/repos/${connection.repository}`
+    this.assignments = new GitHubAssignments(connection, request)
   }
 
   private async api<T>(path: string, init?: RequestInit): Promise<T> {
