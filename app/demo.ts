@@ -1,4 +1,4 @@
-import { addDays, convertRecord, localDate, newRecord, type RecordFile } from './model'
+import { addDays, convertRecord, legacyRoleIds, localDate, newRecord, pathFor, type RecordFile } from './model'
 import { type Store } from './github'
 import { jiraConfigSchema, type JiraSnapshot } from './jira'
 import type { AssignmentIssue } from './assignment-types'
@@ -7,15 +7,20 @@ import { issueUrl, requestMarker } from './assignments'
 // Synthetic development fixtures only. Vite eliminates this module from production.
 export function demoStore(): Store {
   const today = localDate()
+  const roleRecords = Object.entries(legacyRoleIds).map(([title, id]) => {
+    const role = newRecord('role', title)
+    role.meta.id = id; role.path = pathFor(role.meta)
+    return role
+  })
   const team = newRecord('team', 'Platform Team', 'Shared infrastructure and developer experience.')
   team.meta.id = 'team-platform'; team.path = 'data/wiki/teams/team-platform.md'
   const person = newRecord('person', 'Sam Example', 'Topics for the next conversation.')
   person.meta.id = 'person-sam'; person.path = 'data/wiki/people/person-sam.md'
   const topic = newRecord('topic', 'Developer experience', 'A connected view of our developer workflow.')
   topic.meta.id = 'topic-dx'; topic.path = 'data/wiki/topics/topic-dx.md'
-  topic.meta.pinned = true; topic.meta.roles = ['Architecture', 'Development']; topic.meta.teams = [team.meta.id]
+  topic.meta.pinned = true; topic.meta.roles = ['role-architecture', 'role-development']; topic.meta.teams = [team.meta.id]
   person.meta.teams = [team.meta.id]; person.meta.topics = [topic.meta.id]
-  person.meta.roles = ['People Management']
+  person.meta.roles = ['role-people-management']
   const product = newRecord('team', 'Product Team', 'Product discovery and delivery.')
   const robin = newRecord('person', 'Robin Demo', 'A sounding board for operational questions and service ownership.')
   team.meta.people = [robin.meta.id]
@@ -29,18 +34,21 @@ export function demoStore(): Store {
     return record
   })
   const review = newRecord('task', 'Review the architecture proposal', '## Outcome\nA short recommendation and the questions still worth asking.')
-  review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['Architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
+  review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['role-architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
   review.meta.links = ['https://jira.example.test/browse/DEMO-42', 'https://jira.example.test/browse/PLATFORM-128']
-  review.meta.work_mode = 'Collaborative'
+  review.meta.priority = 'High'; review.meta.size = 'L'
   review.meta.assignments = [{ request_id: crypto.randomUUID(), requested_at: new Date().toISOString(), repository: 'demo/workspace', phase: 'linked', issue_number: 1 }]
   const followUp = newRecord('task', 'Follow up on the environment request', 'Waiting for an answer from the service desk.')
   followUp.meta = { ...followUp.meta, status: 'Waiting', responsibility: 'Follow up', follow_up: addDays(today, -1), teams: [team.meta.id], next_action: 'Ask whether the missing details are enough' }
   followUp.meta.links = ['https://jira.example.test/browse/DEMO-1']
+  followUp.meta.priority = 'Critical'; followUp.meta.size = 'S'
   const conversation = newRecord('task', 'Prepare the next team conversation', 'Bring open questions and the recent feedback.')
-  conversation.meta = { ...conversation.meta, status: 'Open', focus: true, people: [person.meta.id], roles: ['People Management'], next_action: 'Collect the talking points', due: addDays(today, 2) }
+  conversation.meta = { ...conversation.meta, status: 'Open', focus: true, people: [person.meta.id], roles: ['role-people-management'], next_action: 'Collect the talking points', due: addDays(today, 2) }
+  conversation.meta.priority = 'Medium'; conversation.meta.size = 'M'
   const check = newRecord('task', 'Check the new build workflow', 'Compare the before and after timings.')
-  check.meta = { ...check.meta, status: 'Open', roles: ['Development'], due: today, teams: [team.meta.id] }
+  check.meta = { ...check.meta, status: 'Open', roles: ['role-development'], due: today, teams: [team.meta.id] }
   check.meta.links = ['https://jira.example.test/browse/BUILD-907']
+  check.meta.priority = 'Low'; check.meta.size = 'XL'
   const note = newRecord('note', 'Notes from the platform catch-up', 'A useful question about simplifying local setup. Revisit with the team.')
   note.meta.teams = [team.meta.id]
   note.meta.links = ['https://jira.example.test/browse/DEMO-1']
@@ -59,13 +67,13 @@ export function demoStore(): Store {
     newRecord('topic', 'Product discovery', 'Connect customer questions to experiments and what we learn from them.'),
   ]
   libraryTopics[0].meta.pinned = true
-  libraryTopics[0].meta.roles = ['Development']
+  libraryTopics[0].meta.roles = ['role-development']
   libraryTopics[0].meta.teams = [team.meta.id]
-  libraryTopics[2].meta.roles = ['Architecture']
-  libraryTopics[3].meta.roles = ['People Management']
+  libraryTopics[2].meta.roles = ['role-architecture']
+  libraryTopics[3].meta.roles = ['role-people-management']
   libraryTopics[5].meta.teams = [product.meta.id]
   libraryTopics[0].meta.related = [followUp.meta.id, check.meta.id, note.meta.id, topic.meta.id]
-  let records = [team, person, topic, ...libraryTopics, product, robin, casey, morgan, ...conversations, review, followUp, conversation, check, note, idea, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
+  let records = [...roleRecords, team, person, topic, ...libraryTopics, product, robin, casey, morgan, ...conversations, review, followUp, conversation, check, note, idea, completed].map(r => ({ ...r, sha: crypto.randomUUID() }))
   const now = new Date().toISOString()
   const issues = new Map<number, AssignmentIssue>([[1, {
     number: 1, title: 'Compare the two architecture options', body: 'Synthetic assignment context.', url: issueUrl('demo/workspace', 1), state: 'open', stateReason: null, updatedAt: now, fetchedAt: now,

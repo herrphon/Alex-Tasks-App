@@ -22,7 +22,15 @@ Click a preview or focus it and press Enter/Space to edit. Click outside to retu
 
 Notes have a three-state picker: **Draft / Filed / Archived**, also reflected in the mobile summary. Picker changes are saved with **Save changes**. For Draft notes, **File note** saves the current content as Filed immediately, clearing the note from Inbox. Archived notes can be reopened in either state. Task and note statuses are retained independently when converting kinds.
 
-**Edit links** manages source URLs. **Edit roles & connections** manages roles and direct links. Selecting a grouped connection opens a read-only quick reference; **Open record** navigates to it while retaining the current draft. **Record actions** contains conversion and note-to-linked-task actions. Agent briefs remain available below the document.
+**Edit links** manages source URLs. **My roles**, People, Teams and Topics are connection groups: use **+** to connect an existing record or create a new one. Selecting a grouped connection opens a read-only quick reference; **Open record** navigates to it while retaining the current draft. **Record actions** contains conversion and note-to-linked-task actions. Agent briefs remain available below the document.
+
+**Priority** and **Size** are optional task properties, set through two compact, side-by-side labeled controls in the properties rail and persisted with **Save changes**. The labels **Prio:** and **Size:** sit outside square buttons showing only the current priority icon or size letter (a dash when unset). Each opens a picker; choose **Not set** to clear. Escape dismisses the picker without closing the task. Priority is the owner's importance judgment (Low / Medium / High / Critical); size is personal effort excluding waiting (S / M / L / XL). Overview rows show a colored directional priority icon and neutral size badge; unset values stay hidden. Icons have accessible labels and tooltips. These overview indicators open the task with the surrounding row rather than editing directly. Notes hide retained assessments.
+
+Design decision: owner selected **B2's balanced columns with B5's square buttons**. The throwaway comparisons and verdict are preserved on `prototype/compact-task-assessment` at `1424b61`; prototype code and its switcher are not part of this implementation.
+
+Spacing refinement: the owner selected **50px between each label and its button**, retaining the 32px column gap and 28px outlined square buttons. The comparison and verdict are preserved on `prototype/assessment-label-gaps` at `402e7df`.
+
+The Tasks page offers **Recently updated** (default) or **Priority: highest first**. Priority order is Critical, High, Medium, Low, then unassessed; ties use the existing most-recently-updated order. Today retains its section/date ordering, and Recently closed remains a recency list. Tasks and Kanban retain separate sort selections during navigation, encode the active selection as `sort=priority` in the URL, and restore it on refresh or return from the editor.
 
 Jira acknowledgements require **Mark updates reviewed**, then **Save changes**. Merely viewing a ticket or its comments does not mark it reviewed, change personal status, or clear a follow-up. Notes show Jira links as references and do not synchronize tickets.
 

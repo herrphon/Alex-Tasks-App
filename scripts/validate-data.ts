@@ -28,7 +28,7 @@ for (const record of records) {
   ids.add(record.meta.id)
 }
 for (const record of records) {
-  for (const field of ['people', 'teams', 'topics', 'related'] as const) {
+  for (const field of ['people', 'teams', 'topics', 'roles', 'related'] as const) {
     for (const target of record.meta[field]) {
       if (!ids.has(target)) errors.push(`${record.path}: missing ${field} reference ${target}`)
     }

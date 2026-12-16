@@ -7,6 +7,8 @@
 
 Both use the same live task records, search, role/team filters and Focus toggle. All five personal statuses are included, including Done. Focus limits the view to starred, unfinished tasks. Notes and wiki records never become board tasks because of retained task metadata.
 
+Cards and matrix rows display optional personal priority icons and effort-size badges. Edit them in the full task editor. **Alphabetical** remains the default sort; **Priority: highest first** orders tasks within each group/status by Critical → High → Medium → Low → Not set, with alphabetical title and stable ID as tie-breakers. Size does not affect ordering. Kanban and Tasks retain independent sort choices during navigation.
+
 ## Grouping
 
 Choose Role (default), Team, Person, Topic, Responsibility or No grouping. Groups use explicit task metadata, not inferred team membership or external assignees. Tasks with several values appear in each matching group. Unassigned tasks remain visible in a “No …” group. Empty groups are hidden; overview and status totals count unique tasks. Group collapse is shared between the two layouts while the board is open.
@@ -22,6 +24,8 @@ Board writes use the existing GitHub save path and original file blob SHA. Mutat
 ## Locations
 
 Bookmark `#kanban` or, for example, `#kanban?layout=matrix&group=teams&focus=true`. Layout/group/focus use the existing fragment navigation, so they work under the Pages project path. Role/team filters and editor return context are included using the same opaque references as other workspace views. Free-text search and task content are not placed in URLs.
+
+Add `sort=priority` to preserve highest-priority-first sorting, including across editor navigation and refresh. Missing or unsupported sort values use the default alphabetical order.
 
 ## Design provenance
 

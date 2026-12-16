@@ -53,6 +53,67 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('preview-first task and note editor', () => {
+  it('edits assessments only in the draft, restores them, and saves explicit clearing', async () => {
+    initial.meta.priority = undefined; initial.meta.size = undefined
+    await render()
+    expect(labeledButton('Edit priority: Not set').textContent).toBe('')
+    expect(labeledButton('Edit size: Not set').textContent).toBe('—')
+    await click(labeledButton('Edit priority: Not set'))
+    expect(labeledButton('Priority: Not set').getAttribute('aria-pressed')).toBe('true')
+    await click(labeledButton('Priority: Critical'))
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    await vi.waitFor(() => expect(document.activeElement).toBe(labeledButton('Edit priority: Critical')))
+    await click(labeledButton('Edit size: Not set')); await click(labeledButton('Size: XL'))
+    expect(props.save).not.toHaveBeenCalled()
+    expect(JSON.parse(sessionStorage.getItem(draftKey())!).meta).toMatchObject({ priority: 'Critical', size: 'XL', focus: initial.meta.focus, due: initial.meta.due })
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render()
+    expect(labeledButton('Edit priority: Critical')).toBeTruthy()
+    expect(labeledButton('Edit size: XL').textContent).toBe('XL')
+    await click(button('Save changes'))
+    expect(props.save).toHaveBeenCalledWith(expect.objectContaining({ meta: expect.objectContaining({ priority: 'Critical', size: 'XL' }) }))
+    const saved = vi.mocked(props.save).mock.calls[0][0]
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render({ initial: saved })
+    await click(labeledButton('Edit priority: Critical')); await click(labeledButton('Priority: Not set'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(labeledButton('Edit priority: Not set')))
+    await click(labeledButton('Edit size: XL')); await click(labeledButton('Size: Not set'))
+    // Omitted fields in a stored draft must not revert to the saved task's values on remount.
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render()
+    expect(labeledButton('Edit priority: Not set')).toBeTruthy()
+    expect(labeledButton('Edit size: Not set').textContent).toBe('—')
+    await click(button('Save changes'))
+    const cleared = vi.mocked(props.save).mock.calls[1][0]
+    expect(cleared.meta.priority).toBeUndefined()
+    expect(cleared.meta.size).toBeUndefined()
+    expect(cleared.body).toBe(initial.body)
+  })
+
+  it('hides retained assessments on notes and does not copy them into a new linked task', async () => {
+    const note = convertRecord({ ...initial, meta: { ...initial.meta, priority: 'Critical', size: 'XL' } }, 'note')
+    await render({ initial: note })
+    expect(labeledButton('Edit priority: Critical')).toBeUndefined()
+    expect(labeledButton('Edit size: XL')).toBeUndefined()
+    await click(button('Create linked task'))
+    const created = vi.mocked(props.open).mock.calls[0][0]
+    expect(created.meta.kind).toBe('task')
+    expect(created.meta.priority).toBeUndefined()
+    expect(created.meta.size).toBeUndefined()
+    expect(created.meta.related).toContain(note.meta.id)
+  })
+  it('closes an assessment picker with Escape without closing the task or changing its draft', async () => {
+    initial.meta.priority = 'High'
+    await render()
+    const trigger = labeledButton('Edit priority: High')
+    await click(trigger)
+    await act(async () => labeledButton('Priority: Critical').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    expect(document.querySelector('[data-slot="popover-content"]')).toBeNull()
+    expect(props.close).not.toHaveBeenCalled()
+    expect(props.save).not.toHaveBeenCalled()
+    expect(labeledButton('Edit priority: High')).toBeTruthy()
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
   it('connects each record kind in the draft and saves the correct IDs without changing source records', async () => {
     await render()
     const expected: Partial<Record<'people' | 'teams' | 'topics' | 'related', string[]>> = {}

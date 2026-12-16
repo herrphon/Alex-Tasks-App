@@ -57,6 +57,26 @@ async function render(records: RecordFile[]) {
 }
 
 describe('Today presentation', () => {
+  it('shows task assessments in Today and task lists, sorts Tasks from the URL and hides retained note values', async () => {
+    const high = newRecord('task', 'High importance'); high.meta.priority = 'High'; high.meta.size = 'L'; high.meta.focus = true
+    const critical = newRecord('task', 'Critical importance'); critical.meta.priority = 'Critical'; critical.meta.size = 'S'
+    const unassessed = newRecord('task', 'Unassessed')
+    const note = newRecord('note', 'Retained note'); note.meta.priority = 'Critical'; note.meta.size = 'XL'
+    await render([high, critical, unassessed, note])
+    expect(section('Focus')?.querySelector('[aria-label="Priority: High"]')).not.toBeNull()
+    expect(section('Focus')?.querySelector('[aria-label="Size: L"]')).not.toBeNull()
+    expect(section('Inbox')?.querySelector('[aria-label="Priority: Critical"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Size: XL"]')).toBeNull()
+    await act(async () => {
+      window.history.pushState(null, '', '#tasks?sort=priority')
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect([...container.querySelectorAll('.task-title')].map(el => el.textContent)).toEqual(['Critical importance', 'High importance', 'Unassessed'])
+    })
+    expect(container.querySelector('[aria-label="Sort tasks"]')?.textContent).toContain('Priority: highest first')
+  })
   it('keeps draft notes in Inbox and archived notes searchable outside the current Notes list', async () => {
     const draft = newRecord('note', 'Draft reference')
     const filed = newRecord('note', 'Filed reference'); filed.meta.note_status = 'Filed'
@@ -105,7 +125,7 @@ describe('Today presentation', () => {
     const closed = newRecord('task', 'Closed task'); closed.meta.status = 'Done'; closed.meta.focus = true
     await render([focus, followUp, due, jira, ...inbox, closed])
 
-    expect([...container.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Focus', 'Follow-ups', 'Due Soon', 'Jira Updates', 'Recently closed', 'Inbox'])
+    expect([...container.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Focus', 'Follow-ups', 'Due Soon', 'Jira Updates', 'Inbox', 'Recently closed'])
     for (const [title, record] of [['Focus', focus], ['Follow-ups', followUp], ['Due Soon', due], ['Jira Updates', jira]] as const) {
       expect(section(title)?.querySelectorAll('.task-row')).toHaveLength(1)
       expect(section(title)?.querySelector('.task-title')?.textContent).toBe(record.meta.title)
@@ -119,7 +139,8 @@ describe('Today presentation', () => {
     expect(section('Inbox')?.querySelector('h2')?.nextElementSibling?.textContent).toBe('6')
     expect(section('Inbox')?.querySelectorAll('.date-tag')).toHaveLength(2)
     expect(container.querySelector('.nav-link:nth-child(2)')?.textContent).toBe('Inbox10')
-    expect(section('Recently closed')?.querySelectorAll('.task-row')).toHaveLength(1)
+    expect(section('Recently closed')?.querySelectorAll('.closed-task-preview')).toHaveLength(1)
+    expect(section('Recently closed')?.parentElement).toBe(section('Inbox')?.parentElement)
 
     // The full Inbox still includes tasks placed in higher-priority Today sections.
     await act(async () => (container.querySelector('.nav-link:nth-child(2)') as HTMLButtonElement).click())

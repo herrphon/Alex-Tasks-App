@@ -9,6 +9,7 @@ Each record is one UTF-8 Markdown file with YAML frontmatter. The parser and val
 | `person` | `data/wiki/people/<id>.md` |
 | `team` | `data/wiki/teams/<id>.md` |
 | `topic` | `data/wiki/topics/<id>.md` |
+| `role` | `data/wiki/roles/<id>.md` |
 
 ```yaml
 ---
@@ -24,7 +25,7 @@ follow_up: 2026-12-08
 due: null
 responsibility: Follow up
 next_action: Ask whether the requested information is sufficient
-roles: [Architecture]
+roles: [role-architecture]
 people: []
 teams: []
 topics: []
@@ -52,13 +53,15 @@ Conversion verifies the original blob SHA and destination, then updates the bran
 - `note_status`: `Draft`, `Filed`, `Archived`. New notes default to Draft, appearing in both Inbox and Notes. Filed notes are reviewed reference material and remain editable. Archived notes are hidden from the default Notes list, but remain available through the Archived/All statuses filters, text search, and existing links. Searching with the default filter includes archived notes; an explicit status filter still applies. Any note can return to any state. **File note** saves the note as Filed and clears it from Inbox.
 - Legacy notes without `note_status` read as Draft when `status` is Inbox (including the schema default), or Filed for any other task status. Nothing is automatically archived. Saving a note writes its resolved `note_status`; reading does not rewrite files. Both status fields survive conversion round trips.
 - `focus`: independent of status. Completed tasks never appear in Today.
+- `priority`: optional `Low`, `Medium`, `High`, or `Critical`, judged and entered by the owner. Absent means **Not set**, not Medium. It is independent of Jira, Focus, dates and status; Critical does not trigger automatic scheduling or promotion.
+- `size`: optional `S`, `M`, `L`, or `XL`, estimating the owner's personal effort excluding waiting time. No fixed hour conversion. Absent means **Not set**. Both assessment fields survive completion/reopening and task-to-note conversion, but are hidden and inactive on notes. A new linked task starts unassessed. Clearing either field removes its key on save; existing records need no migration.
 - `pinned`: optional boolean, used by the Topics library to keep frequently visited topics on a pinned shelf. Saved with the topic in GitHub; absent means unpinned. Independent of task Focus and status.
 - `follow_up`: local calendar date to bring work back to attention. Due and overdue follow-ups stay visible until deliberately moved or cleared.
 - `due`: actual deadline, independent of follow-up. Today includes overdue deadlines and the next seven days.
 - `responsibility`: `Do`, `Follow up`, or `Observe`. This is the owner's action, not a replacement for an external assignee.
 - `work_mode`: optional `Human-led`, `Collaborative`, or `Delegable`. Suitability is independent of responsibility, storage and execution state.
 - `assignments`: optional array of GitHub assignment references and creation journals (`request_id`, `repository`, `requested_at`, `phase`, and `issue_number` only when linked). See [Agent assignments](AGENT_ASSIGNMENTS.md) for validation, recovery and result reporting. Issue state is read-only derived data, never a replacement for personal status or dates. These fields survive note conversion but assignment task views are inactive on notes.
-- `roles`: zero or more of `Architecture`, `People Management`, `Development`.
+- `roles`: zero or more role record IDs (multiple allowed). Seeded roles: `role-architecture`, `role-people-management`, `role-development`. Legacy role names (`Architecture`, `People Management`, `Development`) are still read and resolve to those IDs.
 - `people`, `teams`, `topics`: stable IDs of context records. `related` links other records, such as original notes or related tasks. Links are shown in both directions.
 - `links`: HTTP(S) source URLs. Jira browse links on open tasks select tickets for read-only synchronization. No external writes.
 - Task and note detail headings offer a compact **+** picker for source links and each connection kind. Existing connections, including incoming links, cannot be added twice. Removing a connection changes only this record's outgoing references; incoming connections are managed from their source record.

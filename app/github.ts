@@ -182,7 +182,7 @@ export class GitHubStore implements Store {
       this.verifiedPrivate = true
     }
     if (tree.truncated) throw new Error('The repository tree is too large to load completely. No partial view was loaded.')
-    const entries = tree.tree.filter(item => item.type === 'blob' && /^data\/(tasks|notes|wiki\/(people|teams|topics))\/[^/]+\.md$/.test(item.path))
+    const entries = tree.tree.filter(item => item.type === 'blob' && /^data\/(tasks|notes|wiki\/(people|teams|topics|roles))\/[^/]+\.md$/.test(item.path))
     const jiraConfigEntry = tree.tree.find(item => item.type === 'blob' && item.path === jiraConfigPath)
     const jiraSnapshotEntry = tree.tree.find(item => item.type === 'blob' && item.path === jiraSnapshotPath)
 
@@ -270,7 +270,7 @@ export class GitHubStore implements Store {
   async saveConnected(record: RecordFile, creations: RecordFile[]): Promise<RecordFile[]> {
     if (!creations.length) return [await this.save(record)]
     const originals = [record, ...creations]
-    const references = [...record.meta.related, ...record.meta.people, ...record.meta.teams, ...record.meta.topics]
+    const references = [...record.meta.related, ...record.meta.people, ...record.meta.teams, ...record.meta.topics, ...record.meta.roles]
     if (new Set(originals.map(item => item.path)).size !== originals.length || new Set(originals.map(item => item.meta.id)).size !== originals.length
       || creations.some(item => item.sha || !references.includes(item.meta.id))) throw new Error('New connections must be distinct, unsaved records linked from this draft.')
     const now = new Date().toISOString()

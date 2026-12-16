@@ -27,17 +27,18 @@ Free-text search, unsaved captures/edits, scroll positions and temporary UI stat
 ## First version
 
 - `Today`: each task appears once, in priority order: Focus → Follow-ups → Due Soon → Jira Updates → Inbox. Its dates and unread Jira badge stay on the winning card. Section counts reflect assigned items; overview totals include all qualifying tasks. Empty Follow-ups, Due Soon and Jira Updates sections are hidden. Inbox previews up to five remaining items; Recently closed lists the latest completed tasks.
-- `Tasks`, `Notes`, `People`, `Teams`, and `Topics`.
+- `Tasks`, `Notes`, `People`, `Teams`, `Topics`, and `Roles`.
 - `Kanban`: [Swimlanes and Compact matrix](docs/KANBAN.md) on one page, directly below Inbox. Group by role, team, person, topic or responsibility; drag cards or select matrix cells to save personal status changes.
 - `Topics`: a [Library view](docs/TOPICS_LIBRARY.md) with persistent pins, searchable description cards, role/team filters, and focused Overview / Tasks / Notes pages. Create linked work or edit context without losing your place.
 - `People`: searchable, collapsible team directory with person context, topics, conversation notes, and linked open tasks. Add a note directly to a person or edit their context through the document editor. An optional Email field enables Gravatar photos with initials as a fallback; image requests send only the normalized email's SHA-256 hash to Gravatar, without a referrer.
 - Task statuses: Inbox, Open, In Progress, Waiting, Done.
 - Note statuses: Draft, Filed, Archived. Drafts appear in Inbox; File note saves reviewed reference material. Archives remain searchable and linked, with their own Notes filter. Task and note statuses survive conversion independently.
 - Separate follow-up dates and deadlines, roles and context links.
+- Optional personal priority (Low / Medium / High / Critical) and effort size (S / M / L / XL), edited through compact task-property pickers. Tasks and Kanban support independent highest-priority-first sorting.
 - Markdown notes and wiki, safe preview, direct GitHub editing, stale-write detection.
 - [Preview-first task and note details](docs/DETAIL_VIEW.md): compact status/responsibility controls, grouped connections, and expanded source tickets below the document.
 - Agent briefs and a shared human/agent file contract.
-- [Linked agent assignments](docs/AGENT_ASSIGNMENTS.md): editable issue briefs, explicit native Copilot/Orca dispatch, interrupted-creation recovery, optional work mode, and result review on Today and the parent task. Accept assignments in GitHub; personal completion remains independent.
+- [Linked agent assignments](docs/AGENT_ASSIGNMENTS.md): editable issue briefs, explicit native Copilot/Orca dispatch, interrupted-creation recovery, and result review on Today and the parent task. Accept assignments in GitHub; personal completion remains independent.
 - Note ↔ task conversion in one Git commit, preserving record IDs and linked context; explicit Jira-sync notices on notes.
 - No application backend, analytics, remote fonts, or public data snapshot.
 
@@ -65,7 +66,7 @@ npm run sync:jira -- /path/to/private-data-repo --dry-run
 
 ## Data contract
 
-See [docs/DATA_MODEL.md](docs/DATA_MODEL.md). Records are Markdown with YAML frontmatter in `data/tasks`, `data/notes`, and `data/wiki/{people,teams,topics}`. Use stable IDs and retain unknown metadata. Agents should fetch before editing and use non-force Git pushes. The browser uses GitHub's blob SHA as an optimistic lock.
+See [docs/DATA_MODEL.md](docs/DATA_MODEL.md). Records are Markdown with YAML frontmatter in `data/tasks`, `data/notes`, and `data/wiki/{people,teams,topics,roles}`. Use stable IDs and retain unknown metadata. Agents should fetch before editing and use non-force Git pushes. The browser uses GitHub's blob SHA as an optimistic lock.
 
 ## Deployment
 

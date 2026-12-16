@@ -43,7 +43,11 @@
   .jira-sync-status { max-width: 100%; }
   .today-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 24px; align-items: start; }
   .today-primary, .today-secondary { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-  .task-row { display: flex; align-items: flex-start; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
+  .task-row { position: relative; isolation: isolate; display: flex; align-items: flex-start; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
+  .task-open::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
+  .task-row:has(.task-open:hover) { background: var(--muted); }
+  .task-open:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -3px; border-radius: 6px; }
+  .task-row .task-jira-links a, .task-row .focus-button { position: relative; z-index: 1; }
   .task-row:last-child { border-bottom: 0; }
   .task-content { flex: 1; min-width: 0; display: grid; gap: 7px; }
   .task-heading { display: flex; align-items: baseline; gap: 8px 18px; }
@@ -161,7 +165,6 @@
   .reading-heading { position: relative; padding-right: 30px; margin-bottom: 28px; }
   .reading-focus { position: absolute; top: 0; right: 0; }
   .reading-heading h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(29px, 2.8vw, 42px); letter-spacing: -1px; line-height: 1.16; }
-  .reading-heading textarea { font: 30px/1.2 Georgia, serif; }
   .record-inline { min-width: 0; }
   .record-field-preview { position: relative; border: 1px solid transparent; border-radius: 6px; margin: -5px -7px; padding: 5px 25px 5px 7px; cursor: text; overflow-wrap: anywhere; }
   .record-field-preview:hover { border-color: var(--border); background: var(--muted); }
@@ -278,7 +281,7 @@
     .workspace { margin-left: 200px; width: calc(100% - 200px); }
     .main-content { padding-block: 30px; } .topbar { padding-inline: 24px; }
     .today-layout { grid-template-columns: minmax(0, 1fr); }
-    .today-secondary { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+    .today-secondary { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; }
     .workspace-footer { margin: 0 24px; } .daily-overview > p { display: none; }
   }
   @media (max-width: 900px) {
@@ -318,7 +321,7 @@
     .task-secondary { flex-direction: column; align-items: flex-start; }
     .task-jira-links, .row-labels { max-width: 100%; justify-content: flex-start; }
     .focus-button { margin-left: auto; }
-    .empty { padding: 22px 17px; } .quiet-card { display: none; }
+    .empty { padding: 22px 17px; }
     .workspace-footer { margin: 0 18px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 9px; }
     .mobile-capture { position: fixed; display: flex; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 6; }
     .mobile-disconnect { display: inline-flex; position: absolute; top: 13px; right: 14px; z-index: 6; }
@@ -412,3 +415,11 @@
     .kb-section-caption > span:last-child { max-width: 130px; font-size: 9px; }
   }
 }
+
+/* Unlayered so it overrides the Textarea utility classes: the title editor mirrors the rendered heading. */
+.reading-heading textarea.reading-title-input {
+  font: 400 clamp(29px, 2.8vw, 42px)/1.16 Georgia, serif; letter-spacing: -1px;
+  width: calc(100% + 14px); min-height: 0; margin: -5px -7px; padding: 5px 25px 5px 7px;
+  border-color: var(--border); border-radius: 6px; background: var(--muted); resize: none;
+}
+@media (max-width: 560px) { .reading-heading textarea.reading-title-input { font-size: 29px; } }
