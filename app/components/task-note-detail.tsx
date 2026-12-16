@@ -78,12 +78,12 @@ export function TaskNoteDetail({ record, records, update, setBody, open, createC
       <div className="reading-relations">{groups.map(({ kind, label, icon: Icon }) => {
         const items = related.filter(other => other.meta.kind === kind)
         return <section className="reading-relation-group" key={kind}><div className="reading-section-heading"><h2><Icon size={14}/><span>{label}</span><small>{items.length}</small></h2><AddConnection kind={kind} record={record} records={records} busy={busy} add={connect} create={createConnection}/></div>
-          {items.length ? items.map(other => {
+          {items.map(other => {
             const incoming = ![...meta.related, ...meta.people, ...meta.teams, ...meta.topics, ...meta.roles].includes(other.meta.id)
             return <div className="reading-connection-row" key={other.meta.id}><Button type="button" variant="ghost" className="reading-relation-row h-auto min-w-0 flex-1 justify-start gap-2 whitespace-normal px-1 py-2 text-left" onClick={() => setPeek(other)}>
               <span className={`reading-relation-icon reading-icon-${kind}`}><Icon size={14}/></span><span className="reading-relation-text">{other.meta.title}<small>{kind === 'task' || kind === 'note' ? recordStatus(other.meta) : kind === 'person' ? 'Person' : kind === 'team' ? 'Team context' : kind === 'role' ? 'Role' : 'Topic'}{incoming ? ' · links here' : ''}</small></span><ChevronRight size={13}/>
             </Button>{!incoming && <Button type="button" variant="ghost" size="icon-xs" disabled={busy} aria-label={`Remove connection: ${other.meta.title}`} onClick={() => disconnect(other.meta.id)}><X/></Button>}</div>
-          }) : <p className="reading-empty">No linked {label.toLowerCase()}.</p>}
+          })}
         </section>
       })}</div>
     </aside>
