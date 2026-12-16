@@ -50,7 +50,6 @@ export function TaskAssessmentFields({ meta, update, disabled }: {
           className="min-w-0 px-0.5 text-[11px]" aria-label={`Size: ${value}`} aria-pressed={meta.size === (value === 'Not set' ? undefined : value)}
           onClick={() => update({ size: value === 'Not set' ? undefined : value })}>{value}</Button>)}
       </div>
-      <p className="mt-1.5 text-[10px] text-muted-foreground">Your effort · excluding waiting time</p>
     </fieldset>
   </div>
 }
