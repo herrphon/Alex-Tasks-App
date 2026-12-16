@@ -1,4 +1,4 @@
-import { isTask, type RecordFile } from './model'
+import { comparePriority, isTask, type RecordFile, type TaskSort } from './model'
 
 export const boardLayouts = ['swimlanes', 'matrix'] as const
 export type BoardLayout = typeof boardLayouts[number]
@@ -11,7 +11,7 @@ export const boardGroupOptions = [
 ] satisfies { value: BoardGrouping; label: string }[]
 export type TaskGroup = { id: string; label: string; tasks: RecordFile[] }
 
-export function boardTasks(records: RecordFile[], filters: { query: string; role: string; team: string; focusOnly: boolean }): RecordFile[] {
+export function boardTasks(records: RecordFile[], filters: { query: string; role: string; team: string; focusOnly: boolean; sort?: TaskSort }): RecordFile[] {
   const titles = new Map(records.map(record => [record.meta.id, record.meta.title]))
   const query = filters.query.trim().toLocaleLowerCase()
   return records.filter(isTask).filter(record => {
@@ -21,7 +21,7 @@ export function boardTasks(records: RecordFile[], filters: { query: string; role
       && (filters.role === 'All roles' || meta.roles.some(role => role === filters.role))
       && (filters.team === 'All teams' || meta.teams.includes(filters.team))
       && (!filters.focusOnly || meta.focus && meta.status !== 'Done')
-  }).sort((a, b) => a.meta.title.localeCompare(b.meta.title) || a.meta.id.localeCompare(b.meta.id))
+  }).sort((a, b) => (filters.sort === 'priority' ? comparePriority(a, b) : 0) || a.meta.title.localeCompare(b.meta.title) || a.meta.id.localeCompare(b.meta.id))
 }
 
 /** Group only explicit task metadata; never infer ownership from team membership. */

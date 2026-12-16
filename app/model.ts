@@ -5,6 +5,9 @@ import { assignmentsSchema, workModes } from './assignment-types'
 
 export const statuses = ['Inbox', 'Open', 'In Progress', 'Waiting', 'Done'] as const
 export const noteStatuses = ['Draft', 'Filed', 'Archived'] as const
+export const priorities = ['Low', 'Medium', 'High', 'Critical'] as const
+export const taskSizes = ['S', 'M', 'L', 'XL'] as const
+export type TaskSort = 'default' | 'priority'
 export const kinds = ['task', 'note', 'person', 'team', 'topic', 'role'] as const
 /** Role names stored before roles became records; they resolve to the seeded role IDs. */
 export const legacyRoleIds: Record<string, string> = {
@@ -33,6 +36,8 @@ export const recordSchema = z.object({
   status: z.enum(statuses).default('Inbox'),
   note_status: z.enum(noteStatuses).optional(),
   focus: z.boolean().default(false),
+  priority: z.enum(priorities).optional(),
+  size: z.enum(taskSizes).optional(),
   pinned: z.boolean().optional(),
   follow_up: date,
   due: date,
@@ -57,6 +62,16 @@ export const recordSchema = z.object({
 export type Meta = z.infer<typeof recordSchema>
 export type RecordFile = { meta: Meta; body: string; path: string; sha?: string }
 export type Snapshot = { records: RecordFile[]; warnings: string[]; commit: string; loadedAt: string; jiraConfig?: JiraConfig; jira?: JiraSnapshot }
+
+/** Personal priority only; dates and Focus never imply a priority. Unassessed tasks sort last. */
+export function comparePriority(a: RecordFile, b: RecordFile) {
+  const rank = (record: RecordFile) => record.meta.kind === 'task' && record.meta.priority ? priorities.indexOf(record.meta.priority) : -1
+  return rank(b) - rank(a)
+}
+
+export function sortTaskList(records: RecordFile[], sort: TaskSort = 'default') {
+  return [...records].sort((a, b) => (sort === 'priority' ? comparePriority(a, b) : 0) || b.meta.updated_at.localeCompare(a.meta.updated_at))
+}
 
 /** Legacy notes retain their Inbox membership; archiving always requires an explicit choice. */
 export function noteStatus(meta: Pick<Meta, 'status' | 'note_status'>): NoteStatus {
