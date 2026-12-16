@@ -6,8 +6,7 @@ import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { Textarea } from './ui/textarea'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
-import { Choice, Field, Notice, StatusBadge } from './workspace-ui'
-import { workModes } from '../assignment-types'
+import { Field, Notice, StatusBadge } from './workspace-ui'
 import { MarkdownBody } from './markdown-body'
 import { InlineRecordField } from './inline-record-field'
 import { RecordStatusPicker } from './record-status-picker'
@@ -72,7 +71,6 @@ export function TaskNoteDetail({ record, records, update, setBody, open, createC
         {task ? <RecordStatusPicker id={statusPickerId} ref={statusPicker} label="Personal task status" options={statuses} status={meta.status} onChange={status => update({ status })} disabled={busy}/>
           : <div className="col-span-full"><RecordStatusPicker id={statusPickerId} ref={statusPicker} label="Note status" options={noteStatuses} status={noteStatus(meta)} onChange={note_status => update({ note_status })} disabled={busy}/><p className="reading-caption mt-3">{noteStatus(meta) === 'Draft' ? 'In Inbox until reviewed and filed.' : noteStatus(meta) === 'Filed' ? 'Kept as reference. Still editable.' : 'Kept in history, search and linked records.'}</p></div>}
         {task && <><ResponsibilityPicker value={meta.responsibility} onChange={responsibility => update({ responsibility })} disabled={busy}/>
-          <div className="col-span-full"><span className="reading-label">Work mode</span><Choice label="Work mode" value={meta.work_mode ?? 'Unspecified'} options={['Unspecified', ...workModes]} onValueChange={value => update({ work_mode: value === 'Unspecified' ? undefined : value as typeof workModes[number] })}/><p className="reading-caption mt-2">Suitability only · execution starts when explicitly dispatched.</p></div>
           <div><span className="reading-label">Follow-up · revisit</span><InlineRecordField label="Follow-up" type="date" value={meta.follow_up ?? ''} onChange={follow_up => update({ follow_up: follow_up || null })}><span>{meta.follow_up || 'Not set'}</span></InlineRecordField></div>
           <div><span className="reading-label">Due · actual deadline</span><InlineRecordField label="Due date" type="date" value={meta.due ?? ''} onChange={due => update({ due: due || null })}><span>{meta.due || 'Not set'}</span></InlineRecordField></div></>}
         <div className="reading-roles"><span className="reading-label">My roles</span><div>{meta.roles.length ? meta.roles.map(role => <Badge variant="secondary" key={role}>{role}</Badge>) : <span className="reading-caption">No role assigned</span>}</div></div>

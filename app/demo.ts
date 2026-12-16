@@ -31,7 +31,6 @@ export function demoStore(): Store {
   const review = newRecord('task', 'Review the architecture proposal', '## Outcome\nA short recommendation and the questions still worth asking.')
   review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['Architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
   review.meta.links = ['https://jira.example.test/browse/DEMO-42', 'https://jira.example.test/browse/PLATFORM-128']
-  review.meta.work_mode = 'Collaborative'
   review.meta.assignments = [{ request_id: crypto.randomUUID(), requested_at: new Date().toISOString(), repository: 'demo/workspace', phase: 'linked', issue_number: 1 }]
   const followUp = newRecord('task', 'Follow up on the environment request', 'Waiting for an answer from the service desk.')
   followUp.meta = { ...followUp.meta, status: 'Waiting', responsibility: 'Follow up', follow_up: addDays(today, -1), teams: [team.meta.id], next_action: 'Ask whether the missing details are enough' }
