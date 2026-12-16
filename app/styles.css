@@ -321,7 +321,7 @@
     .task-secondary { flex-direction: column; align-items: flex-start; }
     .task-jira-links, .row-labels { max-width: 100%; justify-content: flex-start; }
     .focus-button { margin-left: auto; }
-    .empty { padding: 22px 17px; } .quiet-card { display: none; }
+    .empty { padding: 22px 17px; }
     .workspace-footer { margin: 0 18px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 9px; }
     .mobile-capture { position: fixed; display: flex; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 6; }
     .mobile-disconnect { display: inline-flex; position: absolute; top: 13px; right: 14px; z-index: 6; }
