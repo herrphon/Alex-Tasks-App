@@ -1,4 +1,4 @@
-import { connected, isOpen, isTask, newRecord, type RecordFile, type roles } from './model'
+import { connected, isOpen, isTask, newRecord, type RecordFile } from './model'
 
 export type TopicEntry = ReturnType<typeof topicEntries>[number]
 export type TopicLibraryState = { selected: string; tab: string; scope: string; sort: string }
@@ -21,7 +21,7 @@ export function filterTopics(entries: TopicEntry[], query: string, role: string,
   const needle = query.trim().toLocaleLowerCase()
   return entries.filter(({ topic, context, openTasks }) =>
     (!needle || `${topic.meta.title} ${topic.body}`.toLocaleLowerCase().includes(needle))
-    && (role === 'All roles' || topic.meta.roles.includes(role as typeof roles[number]))
+    && (role === 'All roles' || topic.meta.roles.includes(role))
     && (team === 'All teams' || context.some(record => record.meta.kind === 'team' && record.meta.id === team))
     && (scope !== 'Pinned' || topic.meta.pinned === true)
     && (scope !== 'With open tasks' || openTasks.length > 0))

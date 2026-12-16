@@ -9,6 +9,7 @@ Each record is one UTF-8 Markdown file with YAML frontmatter. The parser and val
 | `person` | `data/wiki/people/<id>.md` |
 | `team` | `data/wiki/teams/<id>.md` |
 | `topic` | `data/wiki/topics/<id>.md` |
+| `role` | `data/wiki/roles/<id>.md` |
 
 ```yaml
 ---
@@ -24,7 +25,7 @@ follow_up: 2026-12-08
 due: null
 responsibility: Follow up
 next_action: Ask whether the requested information is sufficient
-roles: [Architecture]
+roles: [role-architecture]
 people: []
 teams: []
 topics: []
@@ -58,7 +59,7 @@ Conversion verifies the original blob SHA and destination, then updates the bran
 - `responsibility`: `Do`, `Follow up`, or `Observe`. This is the owner's action, not a replacement for an external assignee.
 - `work_mode`: optional `Human-led`, `Collaborative`, or `Delegable`. Suitability is independent of responsibility, storage and execution state.
 - `assignments`: optional array of GitHub assignment references and creation journals (`request_id`, `repository`, `requested_at`, `phase`, and `issue_number` only when linked). See [Agent assignments](AGENT_ASSIGNMENTS.md) for validation, recovery and result reporting. Issue state is read-only derived data, never a replacement for personal status or dates. These fields survive note conversion but assignment task views are inactive on notes.
-- `roles`: zero or more of `Architecture`, `People Management`, `Development`.
+- `roles`: zero or more role record IDs (multiple allowed). Seeded roles: `role-architecture`, `role-people-management`, `role-development`. Legacy role names (`Architecture`, `People Management`, `Development`) are still read and resolve to those IDs.
 - `people`, `teams`, `topics`: stable IDs of context records. `related` links other records, such as original notes or related tasks. Links are shown in both directions.
 - `links`: HTTP(S) source URLs. Jira browse links on open tasks select tickets for read-only synchronization. No external writes.
 - Task and note detail headings offer a compact **+** picker for source links and each connection kind. Existing connections, including incoming links, cannot be added twice. Removing a connection changes only this record's outgoing references; incoming connections are managed from their source record.

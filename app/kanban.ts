@@ -1,4 +1,4 @@
-import { isTask, roles, type RecordFile } from './model'
+import { isTask, type RecordFile } from './model'
 
 export const boardLayouts = ['swimlanes', 'matrix'] as const
 export type BoardLayout = typeof boardLayouts[number]
@@ -29,9 +29,9 @@ export function groupTasks(tasks: RecordFile[], records: RecordFile[], grouping:
   if (grouping === 'none') return [{ id: 'all', label: 'All tasks', tasks }]
   const titles = new Map(records.map(record => [record.meta.id, record.meta.title]))
   const keys = (record: RecordFile): string[] => grouping === 'responsibility' ? [record.meta.responsibility] : record.meta[grouping]
-  const ids = grouping === 'roles' ? [...roles] : grouping === 'responsibility' ? ['Do', 'Follow up', 'Observe'] : [...new Set(tasks.flatMap(keys))]
+  const ids = grouping === 'responsibility' ? ['Do', 'Follow up', 'Observe'] : [...new Set(tasks.flatMap(keys))]
   const groups = ids.map(id => ({ id: `${grouping}:${id}`, label: titles.get(id) ?? id, tasks: tasks.filter(record => keys(record).includes(id)) }))
-  if (grouping !== 'roles' && grouping !== 'responsibility') groups.sort((a, b) => a.label.localeCompare(b.label))
+  if (grouping !== 'responsibility') groups.sort((a, b) => a.label.localeCompare(b.label))
   const unassigned = tasks.filter(record => !keys(record).length)
   if (unassigned.length) groups.push({ id: `unassigned:${grouping}`, label: `No ${boardGroupOptions.find(option => option.value === grouping)!.label.toLowerCase()}`, tasks: unassigned })
   return groups.filter(group => group.tasks.length)

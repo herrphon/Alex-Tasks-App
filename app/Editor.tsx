@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRightLeft, BookOpen, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Users } from 'lucide-react'
-import { agentBrief, connected, isTask, newRecord, noteStatus, pathFor, recordStatus, roles, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
+import { ArrowLeft, ArrowRightLeft, BookOpen, BriefcaseBusiness, Check, Copy, ExternalLink, FileText, Folder, LayoutList, MessageSquare, Save, Users } from 'lucide-react'
+import { agentBrief, connected, connectionField, isTask, newRecord, noteStatus, pathFor, recordStatus, serializeRecord, type ConvertibleKind, type Kind, type Meta, type RecordFile } from './model'
 import { ConflictError } from './github'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
@@ -19,7 +19,7 @@ import type { AssignmentClient } from './assignment-types'
 import type { AssignmentReads } from './use-assignments'
 
 const recordIcons = {
-  task: LayoutList, note: MessageSquare, person: Users, team: Folder, topic: BookOpen,
+  task: LayoutList, note: MessageSquare, person: Users, team: Folder, topic: BookOpen, role: BriefcaseBusiness,
 } satisfies Record<Kind, typeof FileText>
 
 export type Props = {
@@ -118,7 +118,7 @@ export default function Editor({ initial, records, repository, branch, save, con
   }
   const createConnection = (kind: Kind, title: string) => {
     const created = newRecord(kind, title)
-    const field = kind === 'person' ? 'people' : kind === 'team' ? 'teams' : kind === 'topic' ? 'topics' : 'related'
+    const field = connectionField(kind)
     setPendingConnections(current => [...current, created])
     setRecord(current => ({ ...current, meta: { ...current.meta, [field]: [...current.meta[field], created.meta.id] } }))
   }
@@ -209,13 +209,11 @@ export default function Editor({ initial, records, repository, branch, save, con
     </div>}
   </>
   const contextEditor = <>
-    <fieldset><legend>Roles</legend><div className="flex flex-wrap gap-2">{roles.map(role => <Toggle key={role} type="button" variant="outline" size="sm" pressed={meta.roles.includes(role)} onPressedChange={() => toggle('roles', role)}>{role}</Toggle>)}</div></fieldset>
-    {(['person', 'team', 'topic'] as const).map(kind => {
-      const field = kind === 'person' ? 'people' : kind === 'team' ? 'teams' : 'topics'
+    {(['role', 'person', 'team', 'topic'] as const).map(kind => {
+      const field = connectionField(kind) as 'roles' | 'people' | 'teams' | 'topics'
       const options = entities(kind).filter(r => r.meta.id !== meta.id)
       return options.length > 0 && <fieldset key={kind}><legend>{field}</legend><div className="flex flex-wrap gap-2">{options.map(option => <Toggle key={option.meta.id} type="button" variant="outline" size="sm" pressed={meta[field].includes(option.meta.id)} onPressedChange={() => toggle(field, option.meta.id)}>{option.meta.title}</Toggle>)}</div></fieldset>
     })}
-    {hasStatus && <details><summary>Tasks & notes</summary><div className="flex flex-wrap gap-2">{allRecords.filter(other => other.meta.id !== meta.id && ['task', 'note'].includes(other.meta.kind)).map(other => <Toggle key={other.meta.id} type="button" variant="outline" size="sm" pressed={meta.related.includes(other.meta.id)} onPressedChange={() => toggle('related', other.meta.id)}>{other.meta.title}</Toggle>)}</div></details>}
   </>
   const recordActions = <>
     {isTask(record) && assignmentClient && refreshAssignments && <AssignmentPanel record={record} records={records} repository={repository} branch={branch} client={assignmentClient} reads={assignmentReads} refreshing={assignmentsLoading} refresh={refreshAssignments} save={saveAssignment} disabled={busy || dirty || changedRemotely || !!isNew || !record.sha} setBusy={setBusy}/>}
@@ -240,7 +238,7 @@ export default function Editor({ initial, records, repository, branch, save, con
           {hasStatus ? <>
             <div className="reading-toolbar"><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}><ArrowLeft/>Workspace</Button><h2 id={headingId} ref={heading} tabIndex={-1} className="sr-only">{meta.kind} — {initial.meta.title || `New ${meta.kind}`}</h2></div>
             <TaskNoteDetail record={record} records={allRecords} update={update} setBody={body => setRecord(current => ({ ...current, body }))} open={open} createConnection={createConnection} pendingIds={pendingConnections.map(other => other.meta.id)}
-              isNew={isNew} busy={busy} titleInput={titleInput} statusPickerId={statusPickerId} statusPicker={statusPicker} notices={notices} contextEditor={contextEditor} recordActions={recordActions} jiraConfig={jiraConfig} jira={jira}
+              isNew={isNew} busy={busy} titleInput={titleInput} statusPickerId={statusPickerId} statusPicker={statusPicker} notices={notices} recordActions={recordActions} jiraConfig={jiraConfig} jira={jira}
               captureType={isNew && <Tabs value={meta.kind} onValueChange={value => setRecord(current => {
                 const kind = value as 'task' | 'note'; const nextMeta = { ...current.meta, kind, ...(kind === 'note' ? { note_status: current.meta.note_status ?? 'Draft' as const } : {}), id: current.meta.id.replace(/^(task|note)-/, `${kind}-`) }; return { ...current, meta: nextMeta, path: pathFor(nextMeta) }
               })}><TabsList aria-label="Capture type"><TabsTrigger value="task">Task</TabsTrigger><TabsTrigger value="note">Note</TabsTrigger></TabsList></Tabs>}/>

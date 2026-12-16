@@ -1,7 +1,7 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Clock3, FileText, ListTodo, Pencil, Plus, Search, Star, X } from 'lucide-react'
 import { MarkdownBody } from './markdown-body'
-import { newRecord, roles, type Meta, type RecordFile } from '../model'
+import { newRecord, roleOptions, roleTitles, type Meta, type RecordFile } from '../model'
 import { filterTopics, newTopicRecord, topicEntries, type TopicEntry, type TopicLibraryState } from '../topics'
 import { cn } from '../lib/utils'
 import { Button } from './ui/button'
@@ -81,7 +81,7 @@ export default function TopicsLibrary({ records, state, setState, query, setQuer
     const add = (kind: 'task' | 'note') => open(newTopicRecord(topic, kind))
     const taskList = (items: RecordFile[]) => <TaskList tasks={items} open={open} update={update} busy={busy} today={today} add={() => add('task')}/>
     const noteList = <Notes notes={notes} open={open} add={() => add('note')}/>
-    const connections = <aside className="topic-connections"><h3>Connections</h3><dl><dt>Roles</dt><dd>{topic.meta.roles.join(' · ') || 'No roles assigned'}</dd>
+    const connections = <aside className="topic-connections"><h3>Connections</h3><dl><dt>Roles</dt><dd>{roleTitles(topic.meta, records).join(' · ') || 'No roles assigned'}</dd>
       {(['team', 'person', 'topic'] as const).map(kind => <div key={kind}><dt>{kind === 'person' ? 'People' : kind === 'team' ? 'Teams' : 'Topics'}</dt><dd>{context.filter(record => record.meta.kind === kind).map(record => <Button key={record.meta.id} variant="link" className="h-auto max-w-full justify-start p-0 text-left text-xs whitespace-normal font-normal" onClick={() => kind === 'topic' ? select(record.meta.id) : open(record)}>{record.meta.title}<ArrowRight className="shrink-0"/></Button>)}{!context.some(record => record.meta.kind === kind) && 'None connected'}</dd></div>)}
     </dl>{topic.meta.links.length > 0 && <div className="mt-6"><h3>Sources</h3>{topic.meta.links.map(url => <a className="mt-2 block break-all text-xs" key={url} href={url} target="_blank" rel="noreferrer">{url}</a>)}</div>}<p className="mt-6 text-xs leading-relaxed text-muted-foreground">A topic connects work and knowledge. Its tasks keep their own status.</p></aside>
     return <div ref={container} className="topic-library-detail"><Button variant="ghost" className="mb-4 pl-0 text-xs" onClick={() => select('')}><ArrowLeft/>All topics</Button>
@@ -102,7 +102,7 @@ export default function TopicsLibrary({ records, state, setState, query, setQuer
     const { topic, openTasks } = entry
     return <Card key={topic.meta.id} className="topic-card gap-0 rounded-xl px-5 pt-5 pb-0 shadow-none"><div className="topic-between"><TopicIcon topic={topic}/><Pin topic={topic} update={update} busy={busy}/></div>
       <Button variant="ghost" className="topic-card-open h-auto flex-col items-stretch justify-start gap-2 px-0 pt-4 pb-3 text-left whitespace-normal hover:bg-transparent" onClick={() => select(topic.meta.id)}><h3>{topic.meta.title}</h3>{topic.body.trim() && <p>{topic.body.replace(/[#*`]/g, '')}</p>}</Button>
-      <div className="topic-card-context"><span>{topic.meta.roles.join(' · ')}</span>{openTasks.some(task => task.meta.follow_up && task.meta.follow_up <= today) && <span className="date-tag overdue"><Clock3 size={12}/>Follow-up</span>}</div>
+      <div className="topic-card-context"><span>{roleTitles(topic.meta, records).join(' · ')}</span>{openTasks.some(task => task.meta.follow_up && task.meta.follow_up <= today) && <span className="date-tag overdue"><Clock3 size={12}/>Follow-up</span>}</div>
       <div className="topic-card-footer"><Counts entry={entry}/><Button variant="ghost" size="icon-xs" aria-label={`Open ${topic.meta.title}`} onClick={() => select(topic.meta.id)}><ArrowRight/></Button></div>
     </Card>
   })}</div>
@@ -111,7 +111,7 @@ export default function TopicsLibrary({ records, state, setState, query, setQuer
   return <div ref={container} className="topic-library">
     <p className="mb-6 text-sm text-muted-foreground">A home for the ideas, work, and knowledge you return to.</p>
     <div className="filters"><div className="search-field relative min-w-48 flex-1 max-[760px]:basis-full"><Search aria-hidden="true" className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search topics" placeholder="Search titles and descriptions…" value={query} onChange={event => setQuery(event.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
-      <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={['All roles', ...roles]}/>
+      <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={roleOptions(records)}/>
       <Choice label="Filter by team" className="filter-choice" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(record => record.meta.kind === 'team').map(record => ({ value: record.meta.id, label: record.meta.title }))]}/>
     </div><div className="topic-between mb-6 flex-wrap"><p className="text-xs text-muted-foreground" role="status">{visible.length} of {entries.length} topics</p><div className="flex flex-wrap gap-2"><Choice label="Topic scope" className="w-auto" value={state.scope} onValueChange={scope => setState(current => ({ ...current, scope }))} options={['All topics', 'Pinned', 'With open tasks']}/><Choice label="Sort topics" className="w-auto" value={state.sort} onValueChange={sort => setState(current => ({ ...current, sort }))} options={['Title', 'Open tasks']}/></div></div>
     <h2 ref={libraryHeading} tabIndex={-1} className="sr-only">Topic library</h2>

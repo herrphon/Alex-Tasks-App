@@ -6,7 +6,8 @@ const task = { ...newRecord('task', 'Synthetic task', 'Private example body'), s
 task.meta.id = 'task-readable-example'; task.path = pathFor(task.meta)
 const person = { ...newRecord('person', 'Example Person'), sha: 'person-blob' }
 const team = { ...newRecord('team', 'Example Team'), sha: 'team-blob' }
-const records = [task, person, team]
+const role = { ...newRecord('role', 'Architecture'), sha: 'role-blob' }
+const records = [task, person, team, role]
 
 describe('portable workspace locations', () => {
   it('restores Kanban layout, grouping and focus with an opaque editor return context', async () => {
@@ -22,10 +23,10 @@ describe('portable workspace locations', () => {
   })
 
   it('restores a record and its filtered return context without exposing source text or IDs', async () => {
-    const state = { ...workspaceLocation('Tasks'), status: 'Waiting', role: 'Architecture', team: team.meta.id, query: 'private search', editor: editorLocation(task) }
+    const state = { ...workspaceLocation('Tasks'), status: 'Waiting', role: role.meta.id, team: team.meta.id, query: 'private search', editor: editorLocation(task) }
     const hash = await locationHash(state)
-    expect(hash).toMatch(/^#tasks\?status=Waiting&role=Architecture&team=[a-f0-9]{64}&record=[a-f0-9]{64}$/)
-    for (const value of [task.meta.id, task.meta.title, task.body, task.path, task.sha, team.meta.id, state.query]) expect(hash).not.toContain(value)
+    expect(hash).toMatch(/^#tasks\?status=Waiting&role=[a-f0-9]{64}&team=[a-f0-9]{64}&record=[a-f0-9]{64}$/)
+    for (const value of [task.meta.id, task.meta.title, task.body, task.path, task.sha, team.meta.id, role.meta.id, state.query]) expect(hash).not.toContain(value)
     expect(await resolveLocation(hash, records)).toEqual({ ...state, query: '' })
   })
 
@@ -80,9 +81,9 @@ describe('portable workspace locations', () => {
   })
 
   it('omits unsupported filters, transient editor state and unsaved captures', async () => {
-    const state = { ...workspaceLocation('Today'), role: 'Architecture', status: 'Done', team: team.meta.id, selectedPerson: person.meta.id, editor: editorLocation(newRecord()) }
+    const state = { ...workspaceLocation('Today'), role: role.meta.id, status: 'Done', team: team.meta.id, selectedPerson: person.meta.id, editor: editorLocation(newRecord()) }
     expect(await locationHash(state)).toBe('#today')
-    expect(await locationHash({ ...state, view: 'Teams' })).toBe('#teams?role=Architecture')
+    expect(await locationHash({ ...state, view: 'Teams' })).toBe(`#teams?role=${await recordReference(role.meta.id)}`)
   })
 
   it('finds the same reference independently of record ordering, title or path', async () => {

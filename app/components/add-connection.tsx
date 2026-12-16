@@ -5,7 +5,7 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from './ui/popover'
 
-const labels = { task: 'tasks', note: 'notes', person: 'people', team: 'teams', topic: 'topics' }
+const labels = { task: 'tasks', note: 'notes', person: 'people', team: 'teams', topic: 'topics', role: 'roles' }
 
 function AddPopover({ label, busy, children }: {
   label: string; busy: boolean;

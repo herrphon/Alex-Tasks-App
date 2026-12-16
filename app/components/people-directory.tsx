@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { ArrowUpRight, BookOpen, ChevronDown, ChevronRight, Folder, MessageSquare, Pencil, Plus, Search, X } from 'lucide-react'
-import { connected, newRecord, roles, type RecordFile } from '../model'
+import { connected, newRecord, roleOptions, type RecordFile } from '../model'
 import { peopleDirectory } from '../people'
 import { MarkdownBody } from './markdown-body'
 import { cn } from '../lib/utils'
@@ -61,7 +61,7 @@ export default function PeopleDirectory({ records, selected, select, query, setQ
     <section className="people-roster" aria-label="Team directory">
       <div className="relative"><Search aria-hidden="true" className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Find a person" placeholder="Find a person…" value={query} onChange={event => setQuery(event.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Choice label="Filter by role" className="w-full min-w-0" value={role} onValueChange={setRole} options={['All roles', ...roles]}/>
+        <Choice label="Filter by role" className="w-full min-w-0" value={role} onValueChange={setRole} options={roleOptions(records)}/>
         <Choice label="Filter by team" className="w-full min-w-0" value={team} onValueChange={setTeam} options={['All teams', ...teams.map(record => ({ value: record.meta.id, label: record.meta.title }))]}/>
       </div>
       <p className="mt-3 text-xs text-muted-foreground" role="status">{visible.length} {visible.length === 1 ? 'person' : 'people'}</p>

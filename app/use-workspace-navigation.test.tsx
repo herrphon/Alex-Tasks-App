@@ -11,7 +11,8 @@ let root: Root
 let navigation: ReturnType<typeof useWorkspaceNavigation>
 const task = { ...newRecord('task', 'Synthetic task'), sha: 'original-blob' }
 const person = { ...newRecord('person', 'Example Person'), sha: 'person-blob' }
-const records = [task, person]
+const role = { ...newRecord('role', 'Architecture'), sha: 'role-blob' }
+const records = [task, person, role]
 
 function Harness({ records }: { records: RecordFile[] | null }) {
   navigation = useWorkspaceNavigation(records)
@@ -60,16 +61,17 @@ describe('workspace history integration', () => {
     await act(async () => {
       navigation.navigate('Kanban')
       navigation.setQuery('private search')
-      navigation.filter('role', 'Architecture')
+      navigation.filter('role', role.meta.id)
       navigation.setBoard({ boardLayout: 'matrix', boardGrouping: 'teams', boardFocus: true })
       navigation.open(task)
     })
     await settled(() => expect(window.location.hash).toContain('record='))
     expect(window.location.hash).not.toContain('private')
-    await render([{ ...task, sha: 'saved-blob' }, person])
+    await render([{ ...task, sha: 'saved-blob' }, person, role])
     await act(async () => navigation.close(navigation.editor!))
-    expect(navigation).toMatchObject({ view: 'Kanban', query: 'private search', role: 'Architecture', boardLayout: 'matrix', boardGrouping: 'teams', boardFocus: true })
-    await settled(() => expect(window.location.hash).toBe('#kanban?layout=matrix&group=teams&focus=true&role=Architecture'))
+    expect(navigation).toMatchObject({ view: 'Kanban', query: 'private search', role: role.meta.id, boardLayout: 'matrix', boardGrouping: 'teams', boardFocus: true })
+    const roleRef = await recordReference(role.meta.id)
+    await settled(() => expect(window.location.hash).toBe(`#kanban?layout=matrix&group=teams&focus=true&role=${roleRef}`))
     await act(async () => navigation.setBoard({ boardLayout: 'swimlanes' }))
     expect(navigation.query).toBe('private search')
     expect(navigation.boardGrouping).toBe('teams')
@@ -149,13 +151,13 @@ describe('workspace history integration', () => {
 
   it('coalesces overlapping hashes without losing push semantics or person return context', async () => {
     await render(records)
-    await act(async () => { navigation.navigate('People'); navigation.selectPerson(person.meta.id); navigation.open(task); navigation.filter('role', 'Architecture') })
+    await act(async () => { navigation.navigate('People'); navigation.selectPerson(person.meta.id); navigation.open(task); navigation.filter('role', role.meta.id) })
     await settled(() => expect(window.location.hash).toContain('record='))
     expect(window.location.hash).toBe(await locationHash(navigation))
     await traverse('back')
     expect(navigation.view).toBe('Today')
     await traverse('forward')
-    expect(navigation).toMatchObject({ view: 'People', selectedPerson: person.meta.id, role: 'Architecture' })
+    expect(navigation).toMatchObject({ view: 'People', selectedPerson: person.meta.id, role: role.meta.id })
   })
 
   it('supports direct fragment edits and preserves the destination through disconnect/reconnect', async () => {

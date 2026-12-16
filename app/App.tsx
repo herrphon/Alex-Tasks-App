@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, BookOpen, Check, ChevronRight, CircleCheck, Clock3, Columns3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
+import { ArrowRight, BookOpen, BriefcaseBusiness, Check, ChevronRight, CircleCheck, Clock3, Columns3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
 import { GitHubStore, forgetConnection, persistConnection, readConnection, type Connection, type Store } from './github'
-import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, noteStatus, noteStatuses, recordStatus, roles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
+import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, noteStatus, noteStatuses, recordStatus, roleOptions, roleTitles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
 import { Checkbox } from './components/ui/checkbox'
@@ -28,9 +28,9 @@ const demoMode = import.meta.env.DEV && new URLSearchParams(location.search).has
 const navigation = [
   { name: 'Today', icon: Sun }, { name: 'Inbox', icon: Inbox }, { name: 'Kanban', icon: Columns3 }, { name: 'Tasks', icon: LayoutList },
   { name: 'Notes', icon: MessageSquare }, { name: 'People', icon: Users }, { name: 'Teams', icon: Folder },
-  { name: 'Topics', icon: BookOpen },
+  { name: 'Topics', icon: BookOpen }, { name: 'Roles', icon: BriefcaseBusiness },
 ] as const
-const kindFor = { People: 'person', Teams: 'team', Topics: 'topic' } as const
+const kindFor = { People: 'person', Teams: 'team', Topics: 'topic', Roles: 'role' } as const
 
 function Login({ connect }: { connect: (connection: Connection) => Promise<void> }) {
   const [repository, setRepository] = useState('')
@@ -98,7 +98,7 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, sta
         {noteWithJira && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
       </div>
     </div><div className="task-secondary">
-      <span className="task-subtitle">{(task && meta.next_action) || team?.meta.title || (meta.kind === 'note' ? 'Note' : meta.roles.join(' · ') || 'No context assigned')}</span>
+      <span className="task-subtitle">{(task && meta.next_action) || team?.meta.title || (meta.kind === 'note' ? 'Note' : roleTitles(meta, all).join(' · ') || 'No context assigned')}</span>
       {jiraLinks.length > 0 && <div className="task-jira-links" aria-label="Linked Jira issues">{jiraLinks.map(link => <a key={link.key} href={link.url} target="_blank" rel="noreferrer" aria-label={`Open ${link.key} in Jira (new tab)`}>{link.key}</a>)}</div>}
     </div></div>
     {task && meta.status !== 'Done' && <Button variant="ghost" size="icon-sm" className={cn('focus-button text-muted-foreground', meta.focus && 'text-amber-600')} aria-label={`${meta.focus ? 'Remove from' : 'Add to'} Focus: ${meta.title}`} disabled={busy} onClick={() => update(record, { focus: !meta.focus })}><Star fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
@@ -220,8 +220,8 @@ export default function App() {
     const meta = record.meta
     const needle = query.trim().toLocaleLowerCase()
     return (!needle || `${meta.title} ${record.body} ${meta.next_action} ${meta.id} ${meta.links.join(' ')}`.toLocaleLowerCase().includes(needle))
-      && (role === 'All roles' || meta.roles.includes(role as typeof roles[number]))
-      && (team === 'All teams' || meta.teams.includes(team))
+      && (view === 'Roles' || role === 'All roles' || meta.roles.includes(role))
+      && (view === 'Roles' || team === 'All teams' || meta.teams.includes(team))
   }
   const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const navigate = (next: View, status = 'Active') => { navigateLocation(next, status); setTopicState(initialTopicLibraryState) }
@@ -272,11 +272,11 @@ export default function App() {
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
               {view === 'Tasks' && <Choice label="Filter by status" className="filter-choice" value={status} onValueChange={setStatus} options={['Active', 'All statuses', ...statuses]}/>}
               {view === 'Notes' && <Choice label="Filter by note status" className="filter-choice" value={status} onValueChange={setStatus} options={[{ value: 'Active', label: query.trim() ? 'Current & archived' : 'Current notes' }, 'All statuses', ...noteStatuses]}/>}
-              <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={['All roles', ...roles]}/>
-              {view !== 'Teams' && <Choice label="Filter by team" className="filter-choice" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(r => r.meta.kind === 'team').map(r => ({ value: r.meta.id, label: r.meta.title }))]}/>}
+              {view !== 'Roles' && <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={roleOptions(records)}/>}
+              {!['Teams', 'Roles'].includes(view) && <Choice label="Filter by team" className="filter-choice" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(r => r.meta.kind === 'team').map(r => ({ value: r.meta.id, label: r.meta.title }))]}/>}
             </div>
             {view in kindFor ? <div className="entity-grid">{records.filter(r => r.meta.kind === kindFor[view as keyof typeof kindFor] && matches(r)).map(record => {
-              const related = records.filter(r => [...r.meta.people, ...r.meta.teams, ...r.meta.topics].includes(record.meta.id))
+              const related = records.filter(r => [...r.meta.people, ...r.meta.teams, ...r.meta.topics, ...r.meta.roles].includes(record.meta.id))
               return <Card key={record.meta.id} className="gap-0 overflow-hidden p-0 transition-colors hover:border-primary/40"><Button variant="ghost" className="entity-card h-full flex-col items-start justify-start gap-0 rounded-xl p-6 text-left whitespace-normal" onClick={() => open(record)}><span className={`entity-avatar kind-${record.meta.kind}`}>{record.meta.title.split(' ').map(s => s[0]).slice(0, 2).join('')}</span><h2>{record.meta.title}</h2><p>{record.body.replace(/[#*`]/g, '').slice(0, 140) || 'Add notes and connect the work that belongs here.'}</p><span className="entity-footer">{related.filter(isOpen).length} open tasks · {related.filter(r => r.meta.kind === 'note').length} notes <ArrowRight size={15}/></span></Button></Card>
             })}<Button variant="outline" className="add-entity h-auto min-h-48 flex-col gap-3 border-dashed bg-transparent text-muted-foreground" onClick={() => capture(kindFor[view as keyof typeof kindFor])}><Plus className="size-6"/><span>New {kindFor[view as keyof typeof kindFor]}</span></Button></div> : <Card className="gap-0 overflow-hidden py-0">{rows(records.filter(record => {
               if (!matches(record)) return false

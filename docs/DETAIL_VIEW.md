@@ -22,7 +22,7 @@ Click a preview or focus it and press Enter/Space to edit. Click outside to retu
 
 Notes have a three-state picker: **Draft / Filed / Archived**, also reflected in the mobile summary. Picker changes are saved with **Save changes**. For Draft notes, **File note** saves the current content as Filed immediately, clearing the note from Inbox. Archived notes can be reopened in either state. Task and note statuses are retained independently when converting kinds.
 
-**Edit links** manages source URLs. **Edit roles & connections** manages roles and direct links. Selecting a grouped connection opens a read-only quick reference; **Open record** navigates to it while retaining the current draft. **Record actions** contains conversion and note-to-linked-task actions. Agent briefs remain available below the document.
+**Edit links** manages source URLs. **My roles**, People, Teams and Topics are connection groups: use **+** to connect an existing record or create a new one. Selecting a grouped connection opens a read-only quick reference; **Open record** navigates to it while retaining the current draft. **Record actions** contains conversion and note-to-linked-task actions. Agent briefs remain available below the document.
 
 Jira acknowledgements require **Mark updates reviewed**, then **Save changes**. Merely viewing a ticket or its comments does not mark it reviewed, change personal status, or clear a follow-up. Notes show Jira links as references and do not synchronize tickets.
 

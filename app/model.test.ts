@@ -34,6 +34,17 @@ describe('Git-backed record contract', () => {
   })
 })
 
+describe('role records', () => {
+  it('stores roles as wiki records and resolves legacy role names to their IDs', () => {
+    expect(pathFor({ id: 'role-architecture', kind: 'role' })).toBe('data/wiki/roles/role-architecture.md')
+    const task = parseRecord('---\nschema: 1\nid: task-a\nkind: task\ntitle: A\ncreated_at: 2026-12-01T00:00:00.000Z\nupdated_at: 2026-12-01T00:00:00.000Z\nroles: [Architecture, People Management, role-custom]\n---\n', 'data/tasks/task-a.md')
+    expect(task.meta.roles).toEqual(['role-architecture', 'role-people-management', 'role-custom'])
+    const role = { ...newRecord('role', 'Architecture'), path: 'data/wiki/roles/role-architecture.md' }
+    role.meta.id = 'role-architecture'
+    expect(connected(task, role)).toBe(true)
+  })
+})
+
 describe('note lifecycle', () => {
   it.each(statuses)('reads legacy %s notes without mutating their source and persists a separate note status', status => {
     const note = newRecord('note', 'Legacy note', 'Original source\n')
