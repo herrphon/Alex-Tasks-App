@@ -37,12 +37,12 @@ export function TaskAssessmentFields({ meta, update, disabled }: {
   const [picker, setPicker] = useState<'priority' | 'size' | null>(null)
   const priorityHeading = useId()
   const sizeHeading = useId()
-  return <div className="task-assessment-fields col-span-full grid grid-cols-2 gap-4">
+  return <div className="task-assessment-fields col-span-full grid grid-cols-2 gap-8">
     <div className="flex min-w-0 items-center justify-between gap-2">
       <span className="text-[11px] text-muted-foreground">Prio:</span>
       <Popover open={picker === 'priority' && !disabled} onOpenChange={open => setPicker(current => open ? 'priority' : current === 'priority' ? null : current)}>
-        <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-sm" disabled={disabled}
-          className="size-7 rounded-md bg-muted p-0" aria-label={`Edit priority: ${meta.priority ?? 'Not set'}`} title={`Priority: ${meta.priority ?? 'Not set'}`}>
+        <PopoverTrigger asChild><Button type="button" variant="outline" size="icon-sm" disabled={disabled}
+          className="size-7 rounded-md border-input bg-card p-0 shadow-none" aria-label={`Edit priority: ${meta.priority ?? 'Not set'}`} title={`Priority: ${meta.priority ?? 'Not set'}`}>
           {meta.priority ? <PriorityIcon priority={meta.priority}/> : <Minus className="size-3.5 text-muted-foreground" aria-hidden="true"/>}
         </Button></PopoverTrigger>
         <PopoverContent className="w-44 p-2" aria-labelledby={priorityHeading} onKeyDown={event => event.stopPropagation()}>
@@ -60,8 +60,8 @@ export function TaskAssessmentFields({ meta, update, disabled }: {
     <div className="flex min-w-0 items-center justify-between gap-2">
       <span className="text-[11px] text-muted-foreground">Size:</span>
       <Popover open={picker === 'size' && !disabled} onOpenChange={open => setPicker(current => open ? 'size' : current === 'size' ? null : current)}>
-        <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-sm" disabled={disabled}
-          className="size-7 rounded-md bg-muted p-0 text-xs" aria-label={`Edit size: ${meta.size ?? 'Not set'}`} title={`Size: ${meta.size ?? 'Not set'}`}>
+        <PopoverTrigger asChild><Button type="button" variant="outline" size="icon-sm" disabled={disabled}
+          className="size-7 rounded-md border-input bg-card p-0 text-xs shadow-none" aria-label={`Edit size: ${meta.size ?? 'Not set'}`} title={`Size: ${meta.size ?? 'Not set'}`}>
           {meta.size ?? '—'}
         </Button></PopoverTrigger>
         <PopoverContent className="w-64 p-3" aria-labelledby={sizeHeading} onKeyDown={event => event.stopPropagation()}>
