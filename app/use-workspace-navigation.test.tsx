@@ -56,6 +56,31 @@ afterEach(async () => {
 })
 
 describe('workspace history integration', () => {
+  it('keeps independent sorts through navigation, editor return, history and refresh', async () => {
+    await render(records)
+    await act(async () => { navigation.navigate('Tasks'); navigation.setSort('priority') })
+    await settled(() => expect(window.location.hash).toBe('#tasks?sort=priority'))
+    await act(async () => navigation.navigate('Kanban'))
+    await settled(() => expect(window.location.hash).toBe('#kanban'))
+    expect(navigation.boardSort).toBe('default')
+    await act(async () => navigation.setSort('priority'))
+    await settled(() => expect(window.location.hash).toBe('#kanban?sort=priority'))
+    await act(async () => { navigation.navigate('Tasks'); navigation.open(task) })
+    await settled(() => expect(window.location.hash).toContain('#tasks?sort=priority&record='))
+    await render([{ ...task, sha: 'saved-blob' }, person, role])
+    await act(async () => navigation.close(navigation.editor!))
+    await settled(() => expect(window.location.hash).toBe('#tasks?sort=priority'))
+    await act(async () => navigation.setSort('default'))
+    await settled(() => expect(window.location.hash).toBe('#tasks'))
+    await act(async () => navigation.navigate('Kanban'))
+    await settled(() => expect(window.location.hash).toBe('#kanban?sort=priority'))
+    await traverse('back')
+    expect(navigation).toMatchObject({ view: 'Tasks', tasksSort: 'default', boardSort: 'priority' })
+    await traverse('forward')
+    await act(async () => root.unmount()); root = createRoot(document.createElement('div'))
+    await render(records)
+    expect(navigation).toMatchObject({ view: 'Kanban', boardSort: 'priority' })
+  })
   it('keeps Kanban filters and search across layout changes, saves and editor return', async () => {
     await render(records)
     await act(async () => {

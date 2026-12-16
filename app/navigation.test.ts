@@ -10,6 +10,19 @@ const role = { ...newRecord('role', 'Architecture'), sha: 'role-blob' }
 const records = [task, person, team, role]
 
 describe('portable workspace locations', () => {
+  it('round-trips priority sorting for Tasks and Kanban, ignoring unknown and unsupported sorts', async () => {
+    for (const view of ['Tasks', 'Kanban'] as const) {
+      const key = view === 'Tasks' ? 'tasksSort' : 'boardSort'
+      const state = { ...workspaceLocation(view), [key]: 'priority' as const, editor: editorLocation(task) }
+      const hash = await locationHash(state)
+      expect(hash).toContain('sort=priority')
+      expect(await resolveLocation(hash, records)).toEqual(state)
+      expect((await resolveLocation(`#${view.toLowerCase()}?sort=unexpected`, records))[key]).toBe('default')
+    }
+    const state = { ...workspaceLocation('Notes'), tasksSort: 'priority' as const, boardSort: 'priority' as const }
+    expect(await locationHash(state)).toBe('#notes')
+    expect(await resolveLocation('#notes?sort=priority', records)).toEqual(workspaceLocation('Notes'))
+  })
   it('restores Kanban layout, grouping and focus with an opaque editor return context', async () => {
     const state = { ...workspaceLocation('Kanban'), boardLayout: 'matrix' as const, boardGrouping: 'people' as const, boardFocus: true, team: team.meta.id, query: 'private search', editor: editorLocation(task) }
     const hash = await locationHash(state)

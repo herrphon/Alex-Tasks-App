@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { RecordFile } from './model'
+import type { RecordFile, TaskSort } from './model'
 import { editorLocation, locationHash, resolveLocation, workspaceLocation, type EditorLocation, type View, type WorkspaceLocation } from './navigation'
 
 export function useWorkspaceNavigation(records: RecordFile[] | null) {
@@ -24,6 +24,9 @@ export function useWorkspaceNavigation(records: RecordFile[] | null) {
     setRestoring(true)
     try {
       const next = await resolveLocation(window.location.hash, loadedRecords.current)
+      // Restore the active view's URL sort while retaining the other view's choice in this session.
+      if (next.view !== 'Tasks') next.tasksSort = current.current.tasksSort
+      if (next.view !== 'Kanban') next.boardSort = current.current.boardSort
       if (revision.current === version) apply(next)
     } catch {
       if (revision.current === version) apply({ ...workspaceLocation(), message: 'Could not restore this location. Try reopening the link.' })
@@ -77,7 +80,7 @@ export function useWorkspaceNavigation(records: RecordFile[] | null) {
     })
   }
 
-  const navigate = (view: View, status = 'Active') => change({ ...workspaceLocation(view), status })
+  const navigate = (view: View, status = 'Active') => change({ ...workspaceLocation(view), status, tasksSort: current.current.tasksSort, boardSort: current.current.boardSort })
   const open = (record: RecordFile, pending = false) => change({ ...current.current, editor: editorLocation(record, pending), message: '' })
   const close = (expected: EditorLocation) => {
     // A save finishing after the user navigated away must not close their new page.
@@ -90,6 +93,10 @@ export function useWorkspaceNavigation(records: RecordFile[] | null) {
   const selectPerson = (id: string) => change({ ...current.current, selectedPerson: id, message: '' })
   const setQuery = (query: string) => apply({ ...current.current, query })
   const setBoard = (patch: Partial<Pick<WorkspaceLocation, 'boardLayout' | 'boardGrouping' | 'boardFocus'>>) => change({ ...current.current, ...patch }, 'replace')
+  const setSort = (sort: TaskSort) => {
+    const view = current.current.view
+    if (view === 'Tasks' || view === 'Kanban') change({ ...current.current, [view === 'Tasks' ? 'tasksSort' : 'boardSort']: sort }, 'replace')
+  }
 
-  return { ...state, restoring, navigate, open, close, openFromEditor, filter, selectPerson, setQuery, setBoard }
+  return { ...state, restoring, navigate, open, close, openFromEditor, filter, selectPerson, setQuery, setBoard, setSort }
 }
