@@ -91,7 +91,7 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, sta
   return <article className={`task-row ${task && meta.status === 'Done' ? 'completed' : ''}`}>
     <span className={cn('row-kind', leadingStatus && 'shrink-0 text-[var(--status-color)]')} data-task-status={leadingStatus ? meta.status : undefined} aria-hidden="true">{leadingStatus ? <TaskStatusIcon status={meta.status} className="size-5"/> : task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
     <div className="task-content"><div className="task-heading">
-      <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent" onClick={() => open(record)}><span className="task-title">{meta.title}</span></Button>
+      <Button variant="ghost" className="task-open h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent focus-visible:ring-0" onClick={() => open(record)}><span className="task-title">{meta.title}</span></Button>
       <div className="row-labels"><StatusBadge status={recordStatus(meta)}/>
         {task && <TaskDates meta={meta} today={today}/>}
         {jiraUpdate && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}

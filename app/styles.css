@@ -43,7 +43,11 @@
   .jira-sync-status { max-width: 100%; }
   .today-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 24px; align-items: start; }
   .today-primary, .today-secondary { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-  .task-row { display: flex; align-items: flex-start; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
+  .task-row { position: relative; isolation: isolate; display: flex; align-items: flex-start; padding: 15px 14px; gap: 8px; border-bottom: 1px solid var(--border); min-height: 78px; }
+  .task-open::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
+  .task-row:has(.task-open:hover) { background: var(--muted); }
+  .task-open:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -3px; border-radius: 6px; }
+  .task-row .task-jira-links a, .task-row .focus-button { position: relative; z-index: 1; }
   .task-row:last-child { border-bottom: 0; }
   .task-content { flex: 1; min-width: 0; display: grid; gap: 7px; }
   .task-heading { display: flex; align-items: baseline; gap: 8px 18px; }
