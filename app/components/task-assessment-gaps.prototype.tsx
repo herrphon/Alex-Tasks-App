@@ -1,4 +1,4 @@
-// THROWAWAY: five label/button gaps in the existing task editor (?variant=G1..G5).
+// THROWAWAY: three label/button gaps in the existing task editor (?variant=G1..G3).
 // Keep button shape, two-column layout and 32px column gap fixed. Only vary the inner gap.
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
@@ -7,11 +7,9 @@ import { Button } from './ui/button'
 import { TaskAssessmentFields } from './task-assessment'
 
 const variants = [
-  { key: 'G1', gap: 4, name: 'Tight' },
-  { key: 'G2', gap: 8, name: 'Current' },
-  { key: 'G3', gap: 16, name: 'Moderate' },
-  { key: 'G4', gap: 24, name: 'Spacious' },
-  { key: 'G5', gap: 40, name: 'Wide' },
+  { key: 'G1', gap: 40, name: '40px gap' },
+  { key: 'G2', gap: 50, name: '50px gap' },
+  { key: 'G3', gap: 60, name: '60px gap' },
 ] as const
 type Variant = typeof variants[number]['key']
 type Props = { meta: Meta; update: (patch: Partial<Meta>) => void }
@@ -22,11 +20,9 @@ function GapPreview({ gap, ...props }: Props & { gap: number }) {
     <TaskAssessmentFields {...props} disabled={false}/>
   </div>
 }
-export function VariantG1(props: Props) { return <GapPreview {...props} gap={4}/> }
-export function VariantG2(props: Props) { return <GapPreview {...props} gap={8}/> }
-export function VariantG3(props: Props) { return <GapPreview {...props} gap={16}/> }
-export function VariantG4(props: Props) { return <GapPreview {...props} gap={24}/> }
-export function VariantG5(props: Props) { return <GapPreview {...props} gap={40}/> }
+export function VariantG1(props: Props) { return <GapPreview {...props} gap={40}/> }
+export function VariantG2(props: Props) { return <GapPreview {...props} gap={50}/> }
+export function VariantG3(props: Props) { return <GapPreview {...props} gap={60}/> }
 
 export default function AssessmentGapsPrototype({ meta }: { meta: Meta }) {
   const [variant, setVariant] = useState<Variant>(fromUrl)
@@ -50,7 +46,7 @@ export default function AssessmentGapsPrototype({ meta }: { meta: Meta }) {
   }, [variant])
   const state = { variant, labelButtonGapPx: active.gap, columnGapPx: 32, buttonSizePx: 28, priority: draft.priority ?? null, size: draft.size ?? null }
   useEffect(() => { console.info('[THROWAWAY spacing prototype]', state) }, [variant, draft])
-  const Component = { G1: VariantG1, G2: VariantG2, G3: VariantG3, G4: VariantG4, G5: VariantG5 }[variant]
+  const Component = { G1: VariantG1, G2: VariantG2, G3: VariantG3 }[variant]
   return <div className="col-span-full min-w-0">
     <style>{`
       .assessment-gap-preview .task-assessment-fields > div { gap: var(--assessment-label-gap); }
