@@ -53,6 +53,48 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('preview-first task and note editor', () => {
+  it('edits assessments only in the draft, restores them, and saves explicit clearing', async () => {
+    initial.meta.priority = undefined; initial.meta.size = undefined
+    await render()
+    expect(labeledButton('Priority: Not set').getAttribute('aria-pressed')).toBe('true')
+    expect(labeledButton('Size: Not set').getAttribute('aria-pressed')).toBe('true')
+    await click(labeledButton('Priority: Critical')); await click(labeledButton('Size: XL'))
+    expect(props.save).not.toHaveBeenCalled()
+    expect(JSON.parse(sessionStorage.getItem(draftKey())!).meta).toMatchObject({ priority: 'Critical', size: 'XL', focus: initial.meta.focus, due: initial.meta.due })
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render()
+    expect(labeledButton('Priority: Critical').getAttribute('aria-pressed')).toBe('true')
+    expect(labeledButton('Size: XL').getAttribute('aria-pressed')).toBe('true')
+    await click(button('Save changes'))
+    expect(props.save).toHaveBeenCalledWith(expect.objectContaining({ meta: expect.objectContaining({ priority: 'Critical', size: 'XL' }) }))
+    const saved = vi.mocked(props.save).mock.calls[0][0]
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render({ initial: saved })
+    await click(labeledButton('Priority: Not set')); await click(labeledButton('Size: Not set'))
+    // Omitted fields in a stored draft must not revert to the saved task's values on remount.
+    await act(async () => root.unmount()); root = createRoot(container)
+    await render()
+    expect(labeledButton('Priority: Not set').getAttribute('aria-pressed')).toBe('true')
+    expect(labeledButton('Size: Not set').getAttribute('aria-pressed')).toBe('true')
+    await click(button('Save changes'))
+    const cleared = vi.mocked(props.save).mock.calls[1][0]
+    expect(cleared.meta.priority).toBeUndefined()
+    expect(cleared.meta.size).toBeUndefined()
+    expect(cleared.body).toBe(initial.body)
+  })
+
+  it('hides retained assessments on notes and does not copy them into a new linked task', async () => {
+    const note = convertRecord({ ...initial, meta: { ...initial.meta, priority: 'Critical', size: 'XL' } }, 'note')
+    await render({ initial: note })
+    expect(labeledButton('Priority: Critical')).toBeUndefined()
+    expect(labeledButton('Size: XL')).toBeUndefined()
+    await click(button('Create linked task'))
+    const created = vi.mocked(props.open).mock.calls[0][0]
+    expect(created.meta.kind).toBe('task')
+    expect(created.meta.priority).toBeUndefined()
+    expect(created.meta.size).toBeUndefined()
+    expect(created.meta.related).toContain(note.meta.id)
+  })
   it('connects each record kind in the draft and saves the correct IDs without changing source records', async () => {
     await render()
     const expected: Partial<Record<'people' | 'teams' | 'topics' | 'related', string[]>> = {}

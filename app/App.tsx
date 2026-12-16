@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, BookOpen, BriefcaseBusiness, Check, ChevronRight, CircleCheck, Clock3, Columns3, Folder, Github, Inbox, LayoutList, LoaderCircle, LogOut, MessageSquare, Plus, RefreshCw, Search, Star, Sun, Users, X } from 'lucide-react'
 import { GitHubStore, forgetConnection, persistConnection, readConnection, type Connection, type Store } from './github'
-import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, noteStatus, noteStatuses, recordStatus, roleOptions, roleTitles, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status } from './model'
+import { addDays, closedTasks, isInbox, isOpen, isTask, localDate, newRecord, noteStatus, noteStatuses, recordStatus, roleOptions, roleTitles, sortTaskList, statuses, todaySections, type Kind, type RecordFile, type Snapshot, type Status, type TaskSort } from './model'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
 import { Checkbox } from './components/ui/checkbox'
@@ -18,6 +18,7 @@ import type { View } from './navigation'
 import { initialTopicLibraryState } from './topics'
 import { useAssignments } from './use-assignments'
 import { AssignmentReviewQueue } from './components/assignment-review-queue'
+import { assessmentLabel, TaskAssessment } from './components/task-assessment'
 
 const Editor = lazy(() => import('./Editor'))
 const PeopleDirectory = lazy(() => import('./components/people-directory'))
@@ -91,8 +92,8 @@ function TaskRow({ record, all, today, open, update, busy, jiraConfig, jira, sta
   return <article className={`task-row ${task && meta.status === 'Done' ? 'completed' : ''}`}>
     <span className={cn('row-kind', leadingStatus && 'shrink-0 text-[var(--status-color)]')} data-task-status={leadingStatus ? meta.status : undefined} aria-hidden="true">{leadingStatus ? <TaskStatusIcon status={meta.status} className="size-5"/> : task ? meta.status === 'Done' ? <CircleCheck size={18}/> : <LayoutList size={18}/> : <MessageSquare size={18}/>}</span>
     <div className="task-content"><div className="task-heading">
-      <Button variant="ghost" className="task-open h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent focus-visible:ring-0" onClick={() => open(record)}><span className="task-title">{meta.title}</span></Button>
-      <div className="row-labels"><StatusBadge status={recordStatus(meta)}/>
+      <Button variant="ghost" className="task-open h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left hover:bg-transparent focus-visible:ring-0" title={assessmentLabel(meta)} onClick={() => open(record)}><span className="task-title">{meta.title}</span></Button>
+      <div className="row-labels"><TaskAssessment meta={meta}/><StatusBadge status={recordStatus(meta)}/>
         {task && <TaskDates meta={meta} today={today}/>}
         {jiraUpdate && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-800">Jira update</Badge>}
         {noteWithJira && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-900">Jira not synced</Badge>}
@@ -116,7 +117,7 @@ export default function App() {
   const [notice, setNotice] = useState<{ message: string; sequence: number } | null>(null)
   const saveSequence = useRef(0)
   const { view, query, status, role, team, selectedPerson, editor, restoring, message: locationMessage,
-    navigate: navigateLocation, open, close, openFromEditor, filter, selectPerson, setQuery, boardLayout, boardGrouping, boardFocus, setBoard } = useWorkspaceNavigation(snapshot?.records ?? null)
+    navigate: navigateLocation, open, close, openFromEditor, filter, selectPerson, setQuery, boardLayout, boardGrouping, boardFocus, setBoard, tasksSort, boardSort, setSort } = useWorkspaceNavigation(snapshot?.records ?? null)
   const setStatus = (value: string) => filter('status', value)
   const setRole = (value: string) => filter('role', value)
   const setTeam = (value: string) => filter('team', value)
@@ -251,7 +252,7 @@ export default function App() {
         {snapshot?.warnings.length ? <Notice><details><summary>{snapshot.warnings.length} data file(s) need attention</summary>{snapshot.warnings.map(warning => <p className="mt-2 break-words" key={warning}>{warning}</p>)}</details></Notice> : null}
         {!snapshot && loading && <div className="loading-state"><LoaderCircle size={24} className="spin"/><p>Reading your private workspace…</p></div>}
         {snapshot && <>
-          {view === 'Kanban' ? <Suspense fallback={<p role="status">Loading Kanban…</p>}><KanbanBoard records={records} today={today} layout={boardLayout} grouping={boardGrouping} focusOnly={boardFocus} query={query} role={role} team={team} setQuery={setQuery} setRole={setRole} setTeam={setTeam} setBoard={setBoard} open={open} add={() => capture()} update={(record, patch) => void update(record, patch)} busy={saving || loading}/></Suspense> : view === 'Today' ? <>
+          {view === 'Kanban' ? <Suspense fallback={<p role="status">Loading Kanban…</p>}><KanbanBoard records={records} today={today} layout={boardLayout} grouping={boardGrouping} focusOnly={boardFocus} query={query} role={role} team={team} setQuery={setQuery} setRole={setRole} setTeam={setTeam} setBoard={setBoard} sort={boardSort} setSort={setSort} open={open} add={() => capture()} update={(record, patch) => void update(record, patch)} busy={saving || loading}/></Suspense> : view === 'Today' ? <>
             <div className="daily-overview"><div><span className="overview-number">{sections.totals.focus}</span><span>in focus</span></div><div><span className="overview-number">{sections.totals.followUps}</span><span>follow-ups ready</span></div><div><span className="overview-number">{records.filter(r => isOpen(r) && r.meta.status === 'Waiting').length}</span><Button variant="link" className="h-auto p-0 text-xs text-muted-foreground" onClick={() => navigate('Tasks', 'Waiting')}>waiting on others <ArrowRight/></Button></div>{!snapshot.jiraConfig && <p>One next step at a time.</p>}</div>
             <div className="today-layout"><div className="today-primary">
               <Section title="Focus" icon={<Star size={18}/>} count={sections.focus.length} hint="Choose what matters next">{rows(sections.focus, 'A little space to choose. Star a task to bring it into Focus.')}</Section>
@@ -262,7 +263,7 @@ export default function App() {
               {recentlyClosed(closed)}
             </div><div className="today-secondary"><Section title="Inbox" icon={<Inbox size={18}/>} count={sections.inbox.length}>
               <p className="px-5 pt-4 pb-2 text-xs text-muted-foreground">A landing place, not another to-do list.</p>
-              {sections.inbox.slice(0, 5).map(record => <Button variant="ghost" className="inbox-item h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left whitespace-normal" key={record.meta.id} onClick={() => open(record)}><span className="inbox-dot"/><span className="min-w-0 flex-1"><strong className="block text-xs font-medium">{record.meta.title}</strong><small className="mt-1 block text-[11px] text-muted-foreground">{record.meta.kind === 'note' ? 'Note' : 'Task'} · {dateLabel(record.meta.created_at.slice(0, 10), today)}</small>{isTask(record) && (record.meta.follow_up || record.meta.due) && <span className="mt-1 flex flex-wrap gap-1.5"><TaskDates meta={record.meta} today={today}/></span>}</span><ChevronRight/></Button>)}
+              {sections.inbox.slice(0, 5).map(record => <Button variant="ghost" className="inbox-item h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left whitespace-normal" key={record.meta.id} onClick={() => open(record)}><span className="inbox-dot"/><span className="min-w-0 flex-1"><strong className="block text-xs font-medium">{record.meta.title}</strong><small className="mt-1 block text-[11px] text-muted-foreground">{record.meta.kind === 'note' ? 'Note' : 'Task'} · {dateLabel(record.meta.created_at.slice(0, 10), today)}</small>{isTask(record) && (record.meta.follow_up || record.meta.due || record.meta.priority || record.meta.size) && <span className="mt-1 flex flex-wrap gap-1.5"><TaskAssessment meta={record.meta}/><TaskDates meta={record.meta} today={today}/></span>}</span><ChevronRight/></Button>)}
               {!sections.inbox.length && <div className="empty"><p>{sections.totals.inbox ? 'Your Inbox tasks are shown above. Review Inbox to see them all.' : 'All caught up. Capture something whenever it comes to mind.'}</p></div>}
               <div className="border-t p-2"><Button variant="ghost" className="w-full justify-between text-black hover:text-black" onClick={() => navigate('Inbox')}>Review Inbox <ArrowRight/></Button></div>
             </Section>
@@ -271,6 +272,7 @@ export default function App() {
           </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={selectPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : view === 'Topics' ? <Suspense fallback={<p role="status">Loading topic library…</p>}><TopicsLibrary records={records} state={topicState} setState={setTopicState} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open} update={(record, patch) => void update(record, patch)} busy={saving} today={today}/></Suspense> : <>
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>
               {view === 'Tasks' && <Choice label="Filter by status" className="filter-choice" value={status} onValueChange={setStatus} options={['Active', 'All statuses', ...statuses]}/>}
+              {view === 'Tasks' && <Choice label="Sort tasks" className="filter-choice min-w-48" value={tasksSort} onValueChange={value => setSort(value as TaskSort)} options={[{ value: 'default', label: 'Recently updated' }, { value: 'priority', label: 'Priority: highest first' }]}/>}
               {view === 'Notes' && <Choice label="Filter by note status" className="filter-choice" value={status} onValueChange={setStatus} options={[{ value: 'Active', label: query.trim() ? 'Current & archived' : 'Current notes' }, 'All statuses', ...noteStatuses]}/>}
               {view !== 'Roles' && <Choice label="Filter by role" className="filter-choice" value={role} onValueChange={setRole} options={roleOptions(records)}/>}
               {!['Teams', 'Roles'].includes(view) && <Choice label="Filter by team" className="filter-choice" value={team} onValueChange={setTeam} options={['All teams', ...records.filter(r => r.meta.kind === 'team').map(r => ({ value: r.meta.id, label: r.meta.title }))]}/>}
@@ -278,12 +280,12 @@ export default function App() {
             {view in kindFor ? <div className="entity-grid">{records.filter(r => r.meta.kind === kindFor[view as keyof typeof kindFor] && matches(r)).map(record => {
               const related = records.filter(r => [...r.meta.people, ...r.meta.teams, ...r.meta.topics, ...r.meta.roles].includes(record.meta.id))
               return <Card key={record.meta.id} className="gap-0 overflow-hidden p-0 transition-colors hover:border-primary/40"><Button variant="ghost" className="entity-card h-full flex-col items-start justify-start gap-0 rounded-xl p-6 text-left whitespace-normal" onClick={() => open(record)}><span className={`entity-avatar kind-${record.meta.kind}`}>{record.meta.title.split(' ').map(s => s[0]).slice(0, 2).join('')}</span><h2>{record.meta.title}</h2><p>{record.body.replace(/[#*`]/g, '').slice(0, 140) || 'Add notes and connect the work that belongs here.'}</p><span className="entity-footer">{related.filter(isOpen).length} open tasks · {related.filter(r => r.meta.kind === 'note').length} notes <ArrowRight size={15}/></span></Button></Card>
-            })}<Button variant="outline" className="add-entity h-auto min-h-48 flex-col gap-3 border-dashed bg-transparent text-muted-foreground" onClick={() => capture(kindFor[view as keyof typeof kindFor])}><Plus className="size-6"/><span>New {kindFor[view as keyof typeof kindFor]}</span></Button></div> : <Card className="gap-0 overflow-hidden py-0">{rows(records.filter(record => {
+            })}<Button variant="outline" className="add-entity h-auto min-h-48 flex-col gap-3 border-dashed bg-transparent text-muted-foreground" onClick={() => capture(kindFor[view as keyof typeof kindFor])}><Plus className="size-6"/><span>New {kindFor[view as keyof typeof kindFor]}</span></Button></div> : <Card className="gap-0 overflow-hidden py-0">{rows(sortTaskList(records.filter(record => {
               if (!matches(record)) return false
               if (view === 'Inbox') return isInbox(record)
               if (view === 'Notes') return record.meta.kind === 'note' && (status === 'All statuses' || status === 'Active' && (!!query.trim() || noteStatus(record.meta) !== 'Archived') || noteStatus(record.meta) === status)
               return isTask(record) && (status === 'All statuses' || status === 'Active' && record.meta.status !== 'Done' || record.meta.status === status as Status)
-            }).sort((a, b) => b.meta.updated_at.localeCompare(a.meta.updated_at)), 'Nothing here yet. Capture a new item or adjust your filters.')}</Card>}
+            }), view === 'Tasks' ? tasksSort : 'default'), 'Nothing here yet. Capture a new item or adjust your filters.')}</Card>}
             {view === 'Tasks' && status === 'Active' && <div className="mt-6">{recentlyClosed(closed.filter(matches))}</div>}
           </>}
         </>}

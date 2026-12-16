@@ -47,6 +47,22 @@ async function switchView(value: string) {
 }
 
 describe('saved Kanban interactions', () => {
+  it('shows priority and size in both layouts and retains priority ordering across a status save', async () => {
+    task.meta.priority = 'Low'; task.meta.size = 'XL'
+    const critical = { ...newRecord('task', 'Z critical'), sha: 'critical-blob' }
+    critical.meta.priority = 'Critical'; critical.meta.size = 'S'; critical.meta.status = 'Open'
+    store.load.mockResolvedValue({ records: [task, critical], warnings: [], commit: 'commit', loadedAt: new Date().toISOString() })
+    window.history.replaceState(null, '', '/#kanban?layout=matrix&group=none&sort=priority')
+    await render()
+    expect([...container.querySelectorAll('.kb-matrix-task .task-assessment')].map(el => el.querySelector('[role="img"]')?.getAttribute('aria-label'))).toEqual(['Priority: Critical', 'Priority: Low'])
+    expect(container.querySelector('[aria-label="Size: XL"]')).not.toBeNull()
+    await act(async () => button('Move Example task to Waiting').click())
+    expect(store.save.mock.calls[0][0].meta).toMatchObject({ priority: 'Low', size: 'XL', status: 'Waiting' })
+    await switchView('swimlanes')
+    expect(container.querySelector('.kb-task [aria-label="Priority: Critical"]')).not.toBeNull()
+    expect(container.querySelector('.kb-task [aria-label="Size: S"]')).not.toBeNull()
+    expect(window.location.hash).toContain('sort=priority')
+  })
   it('saves status with the original SHA and metadata, then uses the returned SHA for the next edit', async () => {
     await render()
     expect([...container.querySelectorAll('.nav-link')].slice(0, 4).map(node => node.textContent)).toEqual(['Today', 'Inbox', 'Kanban', 'Tasks'])

@@ -13,6 +13,7 @@ import { RecordStatusPicker } from './record-status-picker'
 import { ResponsibilityPicker } from './responsibility-picker'
 import { JiraPanel } from './jira-panel'
 import { AddConnection, AddLink } from './add-connection'
+import { TaskAssessmentFields } from './task-assessment'
 
 const groups = [
   { kind: 'role', label: 'My roles', icon: BriefcaseBusiness },
@@ -72,6 +73,7 @@ export function TaskNoteDetail({ record, records, update, setBody, open, createC
         {task ? <RecordStatusPicker id={statusPickerId} ref={statusPicker} label="Personal task status" options={statuses} status={meta.status} onChange={status => update({ status })} disabled={busy}/>
           : <div className="col-span-full"><RecordStatusPicker id={statusPickerId} ref={statusPicker} label="Note status" options={noteStatuses} status={noteStatus(meta)} onChange={note_status => update({ note_status })} disabled={busy}/><p className="reading-caption mt-3">{noteStatus(meta) === 'Draft' ? 'In Inbox until reviewed and filed.' : noteStatus(meta) === 'Filed' ? 'Kept as reference. Still editable.' : 'Kept in history, search and linked records.'}</p></div>}
         {task && <><ResponsibilityPicker value={meta.responsibility} onChange={responsibility => update({ responsibility })} disabled={busy}/>
+          <TaskAssessmentFields meta={meta} update={update} disabled={busy}/>
           <div><span className="reading-label">Follow-up · revisit</span><InlineRecordField label="Follow-up" type="date" value={meta.follow_up ?? ''} onChange={follow_up => update({ follow_up: follow_up || null })}><span>{meta.follow_up || 'Not set'}</span></InlineRecordField></div>
           <div><span className="reading-label">Due · actual deadline</span><InlineRecordField label="Due date" type="date" value={meta.due ?? ''} onChange={due => update({ due: due || null })}><span>{meta.due || 'Not set'}</span></InlineRecordField></div></>}
       </div>
