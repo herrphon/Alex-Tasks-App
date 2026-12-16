@@ -2,12 +2,12 @@
 
 ## Question and verdict
 
-Which compact layout should replace the tall Priority / Size controls in the task properties rail?
+Round 2: how should editable chips place **Prio:** and **Size:** outside their value buttons, with only the priority icon / size letter inside?
 
-**Verdict: awaiting owner selection.** No production layout has been selected or promoted.
+**Direction selected: B (editable chips), with external labels and no extra button text.** The owner asked to discard A, C, D and E and compare refinements. Final variant selection is pending; no production layout has been promoted.
 
 Primary source: branch **`prototype/compact-task-assessment`**, based on `ca9598d`.
-The five variants live in `task-assessment.prototype.tsx` beside the production assessment component.
+The five refinements live in `task-assessment.prototype.tsx` beside the production assessment component. The complete first round remains captured at **`4de73a5`**; its alternatives have been removed from the live comparison.
 
 ## Run
 
@@ -17,25 +17,25 @@ npm run prototype:assessment
 
 Open:
 
-<http://127.0.0.1:5200/?demo&variant=B#today?record=866a541520fc33e85128e6c1b32a75c4627426e29637e596d0e49faf84209205>
+<http://127.0.0.1:5200/?demo&variant=B1#today?record=866a541520fc33e85128e6c1b32a75c4627426e29637e596d0e49faf84209205>
 
 The existing task editor and synthetic workspace host all variants. The demo task has a stable ID only when `variant` is present. No authentication or real workspace is needed.
 
-Use the floating bottom switcher, A–E buttons, or left/right arrow keys. The URL updates without a reload. Arrow shortcuts yield to text inputs, selectors and open pickers. **Reset** restores High / L. Switching variants retains the current experimental values in memory; reloading resets them. **State** shows the full assessment state and measured heights; it is also logged after changes.
+Use the floating bottom switcher, B1–B5 buttons, or left/right arrow keys. The URL updates without a reload. Arrow shortcuts yield to text inputs, selectors and open pickers. **Reset** restores High / L. Switching variants retains the current experimental values in memory; reloading resets them. **State** shows the full assessment state and measured heights; it is also logged after changes.
 
-## Five variants
+## Five B refinements
 
 Measured in the 250px-wide desktop properties rail. Heights exclude open floating menus and the shared spacing around the assessment component. The original controls measure 154px at the same width; the switcher measures both live as the viewport changes.
 
 | Variant | Interaction | Resting height | Reduction |
 |---|---|---:|---:|
-| A — Twin dropdowns | Two labeled selectors side by side | 55px | 64% |
-| B — Editable chips | Independent pill-shaped values with pickers | 32px | 79% |
-| C — Inline edit | Two quiet property rows, revealing choices in place | 58px | 62% |
-| D — Direct strips | Two compact rows with all choices always visible | 69px | 55% |
-| E — One summary | Single summary button with a combined editing popover | 32px | 79% |
+| B1 — Inline pair | `Prio: (↑) – Size: (L)`, matching the owner's example | 32px | 79% |
+| B2 — Balanced columns | Two equal columns with labels left and circular value buttons right | 32px | 79% |
+| B3 — Titles above | Titles over small square icon/letter buttons | 51px | 67% |
+| B4 — Property rows | Two slim rows with right-aligned square value buttons | 60px | 61% |
+| B5 — Shared strip | Two labeled cells in one outlined strip; icon-only priority quick picker | 34px | 78% |
 
-All retain Low / Medium / High / Critical, S / M / L / XL, and clearing to Not set (shown as a dash in compact strips).
+All retain Low / Medium / High / Critical, S / M / L / XL, and clearing to Not set (shown as a dash). Collapsed buttons contain only the priority icon or size letter: no priority word, field label or dropdown chevron. Full value names remain available through accessible labels, tooltips and picker options.
 
 ## Boundaries and verification
 

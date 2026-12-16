@@ -1,28 +1,27 @@
-// THROWAWAY: five compact assessment controls on the existing task route, switched with ?variant=A..E.
-// Question: which interaction makes personal priority + effort feel small enough in the properties rail?
+// THROWAWAY round 2: five refinements of B, switched with ?variant=B1..B5.
+// Question: which placement works best for external labels and icon/letter-only chip buttons?
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsUp, Equal, Minus, Pencil, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronsUp, Equal, Minus } from 'lucide-react'
 import { priorities, taskSizes, type Meta } from '../model'
 import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { TaskAssessmentFields } from './task-assessment'
 import './task-assessment.prototype.css'
 
 const variants = [
-  { key: 'A', name: 'Twin dropdowns', note: 'Labels above two compact, side-by-side selectors.' },
-  { key: 'B', name: 'Editable chips', note: 'Just the current values. Each chip opens its own picker.' },
-  { key: 'C', name: 'Inline edit', note: 'Quiet property rows; click a value to reveal choices in place.' },
-  { key: 'D', name: 'Direct strips', note: 'Every choice stays visible. Icons replace the tall priority labels.' },
-  { key: 'E', name: 'One summary', note: 'One slim summary opens a shared panel for both properties.' },
+  { key: 'B1', name: 'Inline pair', note: 'Your example: Prio: (↑) – Size: (L).' },
+  { key: 'B2', name: 'Balanced columns', note: 'Two equal columns; labels and chips sit at opposite ends.' },
+  { key: 'B3', name: 'Titles above', note: 'Labels above the two tiny value buttons.' },
+  { key: 'B4', name: 'Property rows', note: 'Two slim rows, with right-aligned value buttons.' },
+  { key: 'B5', name: 'Shared strip', note: 'One compact strip; priority opens an icon-only quick picker.' },
 ] as const
 type Variant = typeof variants[number]['key']
-type Panel = 'priority' | 'size' | 'both' | null
+type Panel = 'priority' | 'size' | null
 type State = { priority: Meta['priority']; size: Meta['size'] }
 type Props = { state: State; set: (patch: Partial<State>) => void; panel: Panel; setPanel: (panel: Panel) => void }
 const priorityOptions = ['Not set', ...priorities] as const
 const sizeOptions = ['Not set', ...taskSizes] as const
-const fromUrl = (): Variant => variants.find(v => v.key === new URLSearchParams(location.search).get('variant'))?.key ?? 'A'
+const fromUrl = (): Variant => variants.find(v => v.key === new URLSearchParams(location.search).get('variant'))?.key ?? 'B1'
 
 function Priority({ value }: { value: Meta['priority'] }) {
   const Icon = value === 'Low' ? ArrowDown : value === 'Medium' ? Equal : value === 'High' ? ArrowUp : value === 'Critical' ? ChevronsUp : Minus
@@ -52,61 +51,54 @@ function PriorityStrip({ state, set, close = () => {} }: Pick<Props, 'state' | '
   })}</div>
 }
 
-export function VariantA({ state, set, panel, setPanel }: Props) {
-  return <div className="prototype-twin">
-    <div><span className="reading-label">Priority</span><Select open={panel === 'priority'} onOpenChange={open => setPanel(open ? 'priority' : null)} value={state.priority ?? 'Not set'} onValueChange={value => set({ priority: value === 'Not set' ? undefined : value as State['priority'] })}>
-      <SelectTrigger aria-label="Priority" className="mt-1 h-8 w-full bg-card text-xs"><SelectValue/></SelectTrigger>
-      <SelectContent>{priorityOptions.map(value => <SelectItem key={value} value={value}><Priority value={value === 'Not set' ? undefined : value}/>{value}</SelectItem>)}</SelectContent>
-    </Select></div>
-    <div><span className="reading-label">Size</span><Select open={panel === 'size'} onOpenChange={open => setPanel(open ? 'size' : null)} value={state.size ?? 'Not set'} onValueChange={value => set({ size: value === 'Not set' ? undefined : value as State['size'] })}>
-      <SelectTrigger aria-label="Size" className="mt-1 h-8 w-full bg-card text-xs"><SelectValue/></SelectTrigger>
-      <SelectContent>{sizeOptions.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
-    </Select></div>
-  </div>
-}
-
-export function VariantB({ state, set, panel, setPanel }: Props) {
-  return <div className="prototype-chips">
-    <Popover open={panel === 'priority'} onOpenChange={open => setPanel(open ? 'priority' : null)}>
-      <PopoverTrigger asChild><Button type="button" variant="outline" className="h-8 gap-1.5 rounded-full px-3 text-xs shadow-none" aria-label="Edit priority"><Priority value={state.priority}/>{state.priority ?? 'Priority'}<ChevronDown className="size-3 text-muted-foreground"/></Button></PopoverTrigger>
-      <PopoverContent className="w-44 p-2" align="start"><PriorityMenu state={state} set={set} close={() => setPanel(null)}/></PopoverContent>
-    </Popover>
-    <Popover open={panel === 'size'} onOpenChange={open => setPanel(open ? 'size' : null)}>
-      <PopoverTrigger asChild><Button type="button" variant="outline" className="h-8 gap-1.5 rounded-full px-3 text-xs shadow-none" aria-label="Edit size"><span className="text-muted-foreground">Size</span>{state.size ?? '—'}<ChevronDown className="size-3 text-muted-foreground"/></Button></PopoverTrigger>
-      <PopoverContent className="w-56 p-3" align="start"><span className="reading-label mb-2">Size</span><SizeStrip state={state} set={set} close={() => setPanel(null)}/></PopoverContent>
-    </Popover>
-  </div>
-}
-
-export function VariantC({ state, set, panel, setPanel }: Props) {
-  return <div className="prototype-inline">
-    <div className="prototype-property-row"><span className="reading-label">Priority</span>{panel === 'priority'
-      ? <PriorityStrip state={state} set={set} close={() => setPanel(null)}/>
-      : <Button type="button" variant="ghost" className="h-7 justify-start gap-2 px-2 text-xs" aria-label="Edit priority inline" onClick={() => setPanel('priority')}><Priority value={state.priority}/>{state.priority ?? 'Not set'}<Pencil className="size-3 text-muted-foreground"/></Button>}</div>
-    <div className="prototype-property-row"><span className="reading-label">Size</span>{panel === 'size'
-      ? <SizeStrip state={state} set={set} close={() => setPanel(null)}/>
-      : <Button type="button" variant="ghost" className="h-7 justify-start gap-2 px-2 text-xs" aria-label="Edit size inline" onClick={() => setPanel('size')}>{state.size ?? 'Not set'}<Pencil className="size-3 text-muted-foreground"/></Button>}</div>
-  </div>
-}
-
-export function VariantD({ state, set }: Props) {
-  return <div className="prototype-direct">
-    <div className="prototype-property-row"><span className="reading-label">Priority</span><PriorityStrip state={state} set={set}/></div>
-    <div className="prototype-property-row"><span className="reading-label">Size</span><SizeStrip state={state} set={set}/></div>
-  </div>
-}
-
-export function VariantE({ state, set, panel, setPanel }: Props) {
-  return <Popover open={panel === 'both'} onOpenChange={open => setPanel(open ? 'both' : null)}>
-    <PopoverTrigger asChild><Button type="button" variant="ghost" className="h-8 w-full justify-between gap-2 rounded-md bg-muted/70 px-2 text-xs" aria-label="Edit priority and size">
-      <span className="inline-flex items-center gap-1.5"><Priority value={state.priority}/>{state.priority ?? 'No priority'}</span><span className="text-muted-foreground">·</span><span className="flex-1 text-left">Size {state.size ?? '—'}</span><SlidersHorizontal className="size-3.5 text-muted-foreground"/>
+function ValueButton({ field, shape = 'round', quick = false, state, set, panel, setPanel }: Props & { field: 'priority' | 'size'; shape?: 'round' | 'square' | 'flat'; quick?: boolean }) {
+  const label = field === 'priority' ? 'Priority' : 'Size'
+  const value = state[field] ?? 'Not set'
+  return <Popover open={panel === field} onOpenChange={open => setPanel(open ? field : null)}>
+    <PopoverTrigger asChild><Button type="button" variant={shape === 'flat' ? 'ghost' : 'outline'} className={`prototype-value-button prototype-value-${shape} size-8 shrink-0 p-0 text-xs shadow-none`} aria-label={`Edit ${field}: ${value}`} title={`${label}: ${value}`}>
+      {field === 'priority' ? <Priority value={state.priority}/> : state.size ?? '—'}
     </Button></PopoverTrigger>
-    <PopoverContent className="w-64 p-3" align="end">
-      <div className="mb-2 flex items-center justify-between"><span className="reading-label">Priority</span><Button type="button" variant="ghost" size="icon-xs" aria-label="Close assessment picker" onClick={() => setPanel(null)}><X/></Button></div>
-      <PriorityMenu state={state} set={set} close={() => {}}/>
-      <div className="mt-3 border-t pt-3"><span className="reading-label mb-2">Size</span><SizeStrip state={state} set={set}/></div>
+    <PopoverContent className={field === 'priority' && !quick ? 'w-44 p-2' : 'w-56 p-3'} align="start">
+      <span className="reading-label mb-2">{label}</span>
+      {field === 'size' ? <SizeStrip state={state} set={set} close={() => setPanel(null)}/> : quick ? <PriorityStrip state={state} set={set} close={() => setPanel(null)}/> : <PriorityMenu state={state} set={set} close={() => setPanel(null)}/>}
     </PopoverContent>
   </Popover>
+}
+
+export function VariantB1(props: Props) {
+  return <div className="prototype-labeled-inline">
+    <div className="prototype-labeled-field"><span>Prio:</span><ValueButton {...props} field="priority"/></div>
+    <span className="prototype-separator" aria-hidden="true">–</span>
+    <div className="prototype-labeled-field"><span>Size:</span><ValueButton {...props} field="size"/></div>
+  </div>
+}
+
+export function VariantB2(props: Props) {
+  return <div className="prototype-balanced">
+    <div className="prototype-labeled-field"><span>Prio:</span><ValueButton {...props} field="priority"/></div>
+    <div className="prototype-labeled-field"><span>Size:</span><ValueButton {...props} field="size"/></div>
+  </div>
+}
+
+export function VariantB3(props: Props) {
+  return <div className="prototype-captioned">
+    <div><span className="reading-label">Prio:</span><ValueButton {...props} field="priority" shape="square"/></div>
+    <div><span className="reading-label">Size:</span><ValueButton {...props} field="size" shape="square"/></div>
+  </div>
+}
+
+export function VariantB4(props: Props) {
+  return <div className="prototype-property-list">
+    <div className="prototype-labeled-field"><span>Prio:</span><ValueButton {...props} field="priority" shape="square"/></div>
+    <div className="prototype-labeled-field"><span>Size:</span><ValueButton {...props} field="size" shape="square"/></div>
+  </div>
+}
+
+export function VariantB5(props: Props) {
+  return <div className="prototype-shared-strip">
+    <div className="prototype-labeled-field"><span>Prio:</span><ValueButton {...props} field="priority" shape="flat" quick/></div>
+    <div className="prototype-labeled-field"><span>Size:</span><ValueButton {...props} field="size" shape="flat"/></div>
+  </div>
 }
 
 export default function TaskAssessmentPrototype({ meta }: { meta: Meta }) {
@@ -139,8 +131,8 @@ export default function TaskAssessmentPrototype({ meta }: { meta: Meta }) {
     observer.observe(visible.current!); observer.observe(baseline.current!); measure()
     return () => observer.disconnect()
   }, [variant])
-  const Component = { A: VariantA, B: VariantB, C: VariantC, D: VariantD, E: VariantE }[variant]
-  const active = variants.find(v => v.key === variant)!
+  const Component = { B1: VariantB1, B2: VariantB2, B3: VariantB3, B4: VariantB4, B5: VariantB5 }[variant] ?? VariantB1
+  const active = variants.find(v => v.key === variant) ?? variants[0]
   const relevantState = { variant, priority: state.priority ?? null, size: state.size ?? null, open: panel, heightPx: dimensions.current, originalHeightPx: dimensions.original }
   useEffect(() => { console.info('[THROWAWAY assessment prototype]', relevantState) }, [variant, state, panel, dimensions])
   return <div className="assessment-prototype col-span-full" data-assessment-prototype>

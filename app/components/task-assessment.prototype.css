@@ -2,14 +2,24 @@
 .assessment-prototype { position: relative; min-width: 0; }
 .prototype-baseline { position: absolute; inset: 0 0 auto; visibility: hidden; pointer-events: none; }
 .prototype-visible { min-width: 0; }
-.prototype-twin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .72fr); gap: 10px; }
-.prototype-twin > div { min-width: 0; }
-.prototype-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.prototype-inline { display: grid; gap: 2px; }
-.prototype-direct { display: grid; gap: 5px; }
-.prototype-property-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 8px; }
+.prototype-labeled-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.prototype-labeled-field > span { color: var(--muted-foreground); font-size: 11px; }
+.prototype-labeled-inline { display: flex; align-items: center; gap: 10px; }
+.prototype-separator { color: var(--border); }
+.prototype-value-round { border-radius: 999px; }
+.prototype-value-square { border-radius: 6px; }
+.prototype-balanced { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.prototype-balanced .prototype-labeled-field { justify-content: space-between; }
+.prototype-captioned { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.prototype-captioned > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.prototype-property-list { display: grid; gap: 4px; }
+.prototype-property-list .prototype-labeled-field { justify-content: space-between; }
+.prototype-property-list .prototype-value-button { height: 28px; width: 28px; }
+.prototype-shared-strip { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.prototype-shared-strip .prototype-labeled-field { justify-content: space-between; padding: 2px 6px 2px 10px; }
+.prototype-shared-strip .prototype-labeled-field + .prototype-labeled-field { border-left: 1px solid var(--border); }
+.prototype-shared-strip .prototype-value-button { height: 28px; width: 28px; background: var(--muted); border-radius: 5px; }
 .prototype-strip { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.prototype-direct .prototype-strip { border-radius: 7px; background: #e8ecf4; padding: 2px; }
 .prototype-strip button[aria-pressed=true] { background: white; box-shadow: 0 1px 3px #24304724; }
 .prototype-switcher { position: fixed; z-index: 40; left: 50%; bottom: 80px; transform: translateX(-50%); width: min(620px, calc(100vw - 24px)); padding: 9px 10px; border: 1px solid #64748b; border-radius: 13px; background: #182339; color: #f8fafc; box-shadow: 0 8px 28px #18233930; }
 .prototype-switcher-top { display: flex; align-items: center; gap: 12px; padding: 0 6px 7px; color: #aebcda; font: 10px/1.4 ui-monospace, monospace; }
