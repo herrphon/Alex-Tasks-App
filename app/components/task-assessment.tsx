@@ -1,7 +1,9 @@
-import { ArrowDown, ArrowUp, ChevronsUp, Equal } from 'lucide-react'
+import { useId, useState } from 'react'
+import { ArrowDown, ArrowUp, Check, ChevronsUp, Equal, Minus } from 'lucide-react'
 import { priorities, taskSizes, type Meta } from '../model'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 
 const priorityPresentation = {
   Low: { icon: ArrowDown, color: 'text-muted-foreground' },
@@ -32,24 +34,45 @@ export function TaskAssessment({ meta }: { meta: Meta }) {
 export function TaskAssessmentFields({ meta, update, disabled }: {
   meta: Meta; update: (patch: Partial<Meta>) => void; disabled: boolean
 }) {
-  return <div className="col-span-full grid gap-4">
-    <fieldset disabled={disabled}>
-      <legend className="reading-label mb-2">Priority</legend>
-      <div className="grid grid-cols-5 gap-1">
-        {(['Not set', ...priorities] as const).map(value => <Button key={value} type="button" variant={meta.priority === (value === 'Not set' ? undefined : value) ? 'secondary' : 'ghost'}
-          className="h-auto min-h-14 min-w-0 flex-col gap-1 px-0.5 py-2 text-[10px]" aria-label={`Priority: ${value}`} aria-pressed={meta.priority === (value === 'Not set' ? undefined : value)}
-          onClick={() => update({ priority: value === 'Not set' ? undefined : value })}>
-          {value === 'Not set' ? <span className="flex size-4 items-center justify-center text-muted-foreground" aria-hidden="true">—</span> : <PriorityIcon priority={value}/>}{value}
-        </Button>)}
-      </div>
-    </fieldset>
-    <fieldset disabled={disabled}>
-      <legend className="reading-label mb-2">Size</legend>
-      <div className="grid grid-cols-5 gap-1">
-        {(['Not set', ...taskSizes] as const).map(value => <Button key={value} type="button" variant={meta.size === (value === 'Not set' ? undefined : value) ? 'secondary' : 'ghost'}
-          className="min-w-0 px-0.5 text-[11px]" aria-label={`Size: ${value}`} aria-pressed={meta.size === (value === 'Not set' ? undefined : value)}
-          onClick={() => update({ size: value === 'Not set' ? undefined : value })}>{value}</Button>)}
-      </div>
-    </fieldset>
+  const [picker, setPicker] = useState<'priority' | 'size' | null>(null)
+  const priorityHeading = useId()
+  const sizeHeading = useId()
+  return <div className="task-assessment-fields col-span-full grid grid-cols-2 gap-4">
+    <div className="flex min-w-0 items-center justify-between gap-2">
+      <span className="text-[11px] text-muted-foreground">Prio:</span>
+      <Popover open={picker === 'priority' && !disabled} onOpenChange={open => setPicker(current => open ? 'priority' : current === 'priority' ? null : current)}>
+        <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-sm" disabled={disabled}
+          className="size-7 rounded-md bg-muted p-0" aria-label={`Edit priority: ${meta.priority ?? 'Not set'}`} title={`Priority: ${meta.priority ?? 'Not set'}`}>
+          {meta.priority ? <PriorityIcon priority={meta.priority}/> : <Minus className="size-3.5 text-muted-foreground" aria-hidden="true"/>}
+        </Button></PopoverTrigger>
+        <PopoverContent className="w-44 p-2" aria-labelledby={priorityHeading} onKeyDown={event => event.stopPropagation()}>
+          <h3 id={priorityHeading} className="px-2 py-1 text-xs font-semibold">Priority</h3>
+          <div className="grid gap-1">{(['Not set', ...priorities] as const).map(label => {
+            const value = label === 'Not set' ? undefined : label
+            return <Button key={label} type="button" variant="ghost" className="h-8 justify-start px-2 text-xs" aria-label={`Priority: ${label}`} aria-pressed={meta.priority === value}
+              onClick={() => { update({ priority: value }); setPicker(null) }}>
+              {value ? <PriorityIcon priority={value}/> : <Minus className="size-4 text-muted-foreground" aria-hidden="true"/>}<span className="flex-1 text-left">{label}</span>{meta.priority === value && <Check className="size-3" aria-hidden="true"/>}
+            </Button>
+          })}</div>
+        </PopoverContent>
+      </Popover>
+    </div>
+    <div className="flex min-w-0 items-center justify-between gap-2">
+      <span className="text-[11px] text-muted-foreground">Size:</span>
+      <Popover open={picker === 'size' && !disabled} onOpenChange={open => setPicker(current => open ? 'size' : current === 'size' ? null : current)}>
+        <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-sm" disabled={disabled}
+          className="size-7 rounded-md bg-muted p-0 text-xs" aria-label={`Edit size: ${meta.size ?? 'Not set'}`} title={`Size: ${meta.size ?? 'Not set'}`}>
+          {meta.size ?? '—'}
+        </Button></PopoverTrigger>
+        <PopoverContent className="w-64 p-3" aria-labelledby={sizeHeading} onKeyDown={event => event.stopPropagation()}>
+          <h3 id={sizeHeading} className="mb-2 text-xs font-semibold">Size</h3>
+          <div className="grid grid-cols-5 gap-1">{(['Not set', ...taskSizes] as const).map(label => {
+            const value = label === 'Not set' ? undefined : label
+            return <Button key={label} type="button" variant={meta.size === value ? 'secondary' : 'ghost'} className="h-8 min-w-0 px-0 text-[11px]" aria-label={`Size: ${label}`} aria-pressed={meta.size === value}
+              onClick={() => { update({ size: value }); setPicker(null) }}>{label}</Button>
+          })}</div>
+        </PopoverContent>
+      </Popover>
+    </div>
   </div>
 }
