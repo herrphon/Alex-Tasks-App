@@ -34,6 +34,9 @@ export function demoStore(): Store {
     return record
   })
   const review = newRecord('task', 'Review the architecture proposal', '## Outcome\nA short recommendation and the questions still worth asking.')
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('variant')) {
+    review.meta.id = 'task-prototype-assessment-gaps'; review.path = pathFor(review.meta)
+  }
   review.meta = { ...review.meta, status: 'In Progress', focus: true, roles: ['role-architecture'], teams: [team.meta.id], topics: [topic.meta.id], next_action: 'Read the revised decision record' }
   review.meta.links = ['https://jira.example.test/browse/DEMO-42', 'https://jira.example.test/browse/PLATFORM-128']
   review.meta.priority = 'High'; review.meta.size = 'L'
