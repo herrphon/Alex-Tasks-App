@@ -4,7 +4,7 @@
 
 Round 2: how should editable chips place **Prio:** and **Size:** outside their value buttons, with only the priority icon / size letter inside?
 
-**Direction selected: B (editable chips), with external labels and no extra button text.** The owner asked to discard A, C, D and E and compare refinements. Final variant selection is pending; no production layout has been promoted.
+**Final verdict: B2's balanced columns with B5's square buttons.** The owner selected the side-by-side layout, with external Prio:/Size: labels and icon/letter-only square buttons. B2 now captures this approved combination; production implementation follows on main.
 
 Primary source: branch **`prototype/compact-task-assessment`**, based on `ca9598d`.
 The five refinements live in `task-assessment.prototype.tsx` beside the production assessment component. The complete first round remains captured at **`4de73a5`**; its alternatives have been removed from the live comparison.
@@ -30,7 +30,7 @@ Measured in the 250px-wide desktop properties rail. Heights exclude open floatin
 | Variant | Interaction | Resting height | Reduction |
 |---|---|---:|---:|
 | B1 — Inline pair | `Prio: (↑) – Size: (L)`, matching the owner's example | 32px | 79% |
-| B2 — Balanced columns | Two equal columns with labels left and circular value buttons right | 32px | 79% |
+| B2 — Balanced squares (selected) | Two equal columns with labels left and B5-style square value buttons right | 28px | 82% |
 | B3 — Titles above | Titles over small square icon/letter buttons | 51px | 67% |
 | B4 — Property rows | Two slim rows with right-aligned square value buttons | 60px | 61% |
 | B5 — Shared strip | Two labeled cells in one outlined strip; icon-only priority quick picker | 34px | 78% |

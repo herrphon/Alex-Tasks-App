@@ -10,7 +10,7 @@ import './task-assessment.prototype.css'
 
 const variants = [
   { key: 'B1', name: 'Inline pair', note: 'Your example: Prio: (↑) – Size: (L).' },
-  { key: 'B2', name: 'Balanced columns', note: 'Two equal columns; labels and chips sit at opposite ends.' },
+  { key: 'B2', name: 'Balanced squares · selected', note: 'Selected: balanced columns with the square buttons from B5.' },
   { key: 'B3', name: 'Titles above', note: 'Labels above the two tiny value buttons.' },
   { key: 'B4', name: 'Property rows', note: 'Two slim rows, with right-aligned value buttons.' },
   { key: 'B5', name: 'Shared strip', note: 'One compact strip; priority opens an icon-only quick picker.' },
