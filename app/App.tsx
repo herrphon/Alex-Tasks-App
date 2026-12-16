@@ -226,9 +226,15 @@ export default function App() {
   }
   const rows = (items: RecordFile[], empty: string) => items.length ? items.map(record => <TaskRow key={record.meta.id} record={record} all={records} today={today} open={open} update={(record, patch) => void update(record, patch)} busy={saving} jiraConfig={snapshot?.jiraConfig} jira={snapshot?.jira} statusFirst={view === 'Tasks'}/>) : <div className="empty"><span className="empty-line"/><p>{empty}</p></div>
   const navigate = (next: View, status = 'Active') => { navigateLocation(next, status); setTopicState(initialTopicLibraryState) }
-  const recentlyClosed = (items: RecordFile[]) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint="Latest 10 · by last update">
-    {rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
-    {items.length > 0 && <Button variant="ghost" className="m-2 text-black hover:text-black" onClick={() => navigate('Tasks', 'Done')}>View all closed tasks <ArrowRight/></Button>}
+  const recentlyClosed = (items: RecordFile[], compact = false) => <Section title="Recently closed" icon={<CircleCheck size={18}/>} count={items.length} hint={compact ? undefined : 'Latest 10 · by last update'}>
+    {compact ? <>
+      <p className="px-5 pt-3 pb-1 text-[11px] text-muted-foreground">Latest 10 · by last update</p>
+      {items.slice(0, 10).map(record => <Button key={record.meta.id} variant="ghost" className="closed-task-preview h-auto min-h-11 w-full justify-start gap-2 rounded-none px-5 py-3 text-left whitespace-normal" onClick={() => open(record)}>
+        <span className="min-w-0 flex-1 text-xs text-muted-foreground line-through">{record.meta.title}</span><TaskAssessment meta={record.meta}/><ChevronRight className="text-muted-foreground"/>
+      </Button>)}
+      {!items.length && <p className="px-5 py-3 text-xs text-muted-foreground">Tasks you mark Done appear here.</p>}
+    </> : rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
+    {items.length > 0 && <div className="border-t p-2"><Button variant="ghost" className="w-full justify-between text-black hover:text-black" onClick={() => navigate('Tasks', 'Done')}>View all closed tasks <ArrowRight/></Button></div>}
   </Section>
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
 
@@ -260,13 +266,12 @@ export default function App() {
               {sections.dueSoon.length > 0 && <Section title="Due Soon" icon={<CircleCheck size={18}/>} count={sections.dueSoon.length} hint="Next 7 days & overdue">{rows(sections.dueSoon, '')}</Section>}
               {sections.jiraUpdates.length > 0 && <Section title="Jira Updates" icon={<RefreshCw size={18}/>} count={sections.jiraUpdates.length} hint="Review your next step">{rows(sections.jiraUpdates, '')}</Section>}
               {store?.assignments && <AssignmentReviewQueue records={records} reads={assignments.entries} loading={assignments.loading} refresh={assignments.refresh} open={open}/>}
-              {recentlyClosed(closed)}
             </div><div className="today-secondary"><Section title="Inbox" icon={<Inbox size={18}/>} count={sections.inbox.length}>
               <p className="px-5 pt-4 pb-2 text-xs text-muted-foreground">A landing place, not another to-do list.</p>
               {sections.inbox.slice(0, 5).map(record => <Button variant="ghost" className="inbox-item h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left whitespace-normal" key={record.meta.id} onClick={() => open(record)}><span className="inbox-dot"/><span className="min-w-0 flex-1"><strong className="block text-xs font-medium">{record.meta.title}</strong><small className="mt-1 block text-[11px] text-muted-foreground">{record.meta.kind === 'note' ? 'Note' : 'Task'} · {dateLabel(record.meta.created_at.slice(0, 10), today)}</small>{isTask(record) && (record.meta.follow_up || record.meta.due || record.meta.priority || record.meta.size) && <span className="mt-1 flex flex-wrap gap-1.5"><TaskAssessment meta={record.meta}/><TaskDates meta={record.meta} today={today}/></span>}</span><ChevronRight/></Button>)}
               {!sections.inbox.length && <div className="empty"><p>{sections.totals.inbox ? 'Your Inbox tasks are shown above. Review Inbox to see them all.' : 'All caught up. Capture something whenever it comes to mind.'}</p></div>}
               <div className="border-t p-2"><Button variant="ghost" className="w-full justify-between text-black hover:text-black" onClick={() => navigate('Inbox')}>Review Inbox <ArrowRight/></Button></div>
-            </Section>
+            </Section>{recentlyClosed(closed, true)}
             </div></div>
           </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={selectPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : view === 'Topics' ? <Suspense fallback={<p role="status">Loading topic library…</p>}><TopicsLibrary records={records} state={topicState} setState={setTopicState} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open} update={(record, patch) => void update(record, patch)} busy={saving} today={today}/></Suspense> : <>
             <div className="filters"><div className="search-field relative min-w-48 flex-1"><Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"/><Input className="bg-card pr-9 pl-9" aria-label="Search workspace" placeholder={`Search ${view.toLowerCase()}…`} value={query} onChange={e => setQuery(e.target.value)}/>{query && <Button variant="ghost" size="icon-xs" className="absolute top-1.5 right-2" aria-label="Clear search" onClick={() => setQuery('')}><X/></Button>}</div>

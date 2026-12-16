@@ -125,7 +125,7 @@ describe('Today presentation', () => {
     const closed = newRecord('task', 'Closed task'); closed.meta.status = 'Done'; closed.meta.focus = true
     await render([focus, followUp, due, jira, ...inbox, closed])
 
-    expect([...container.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Focus', 'Follow-ups', 'Due Soon', 'Jira Updates', 'Recently closed', 'Inbox'])
+    expect([...container.querySelectorAll('h2')].map(h => h.textContent)).toEqual(['Focus', 'Follow-ups', 'Due Soon', 'Jira Updates', 'Inbox', 'Recently closed'])
     for (const [title, record] of [['Focus', focus], ['Follow-ups', followUp], ['Due Soon', due], ['Jira Updates', jira]] as const) {
       expect(section(title)?.querySelectorAll('.task-row')).toHaveLength(1)
       expect(section(title)?.querySelector('.task-title')?.textContent).toBe(record.meta.title)
@@ -139,7 +139,8 @@ describe('Today presentation', () => {
     expect(section('Inbox')?.querySelector('h2')?.nextElementSibling?.textContent).toBe('6')
     expect(section('Inbox')?.querySelectorAll('.date-tag')).toHaveLength(2)
     expect(container.querySelector('.nav-link:nth-child(2)')?.textContent).toBe('Inbox10')
-    expect(section('Recently closed')?.querySelectorAll('.task-row')).toHaveLength(1)
+    expect(section('Recently closed')?.querySelectorAll('.closed-task-preview')).toHaveLength(1)
+    expect(section('Recently closed')?.parentElement).toBe(section('Inbox')?.parentElement)
 
     // The full Inbox still includes tasks placed in higher-priority Today sections.
     await act(async () => (container.querySelector('.nav-link:nth-child(2)') as HTMLButtonElement).click())
