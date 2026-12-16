@@ -234,7 +234,7 @@ export default function App() {
       </Button>)}
       {!items.length && <p className="px-5 py-3 text-xs text-muted-foreground">Tasks you mark Done appear here.</p>}
     </> : rows(items.slice(0, 10), 'Tasks you mark Done appear here. Open one to change its status.')}
-    {items.length > 0 && <div className="border-t p-2"><Button variant="ghost" className="w-full justify-between text-black hover:text-black" onClick={() => navigate('Tasks', 'Done')}>View all closed tasks <ArrowRight/></Button></div>}
+    {items.length > 0 && <div className="mt-auto border-t p-2"><Button variant="ghost" className="w-full justify-between text-black hover:text-black" onClick={() => navigate('Tasks', 'Done')}>View all closed tasks <ArrowRight/></Button></div>}
   </Section>
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T12:00:00`))
 
@@ -270,7 +270,7 @@ export default function App() {
               <p className="px-5 pt-4 pb-2 text-xs text-muted-foreground">A landing place, not another to-do list.</p>
               {sections.inbox.slice(0, 5).map(record => <Button variant="ghost" className="inbox-item h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left whitespace-normal" key={record.meta.id} onClick={() => open(record)}><span className="inbox-dot"/><span className="min-w-0 flex-1"><strong className="block text-xs font-medium">{record.meta.title}</strong><small className="mt-1 block text-[11px] text-muted-foreground">{record.meta.kind === 'note' ? 'Note' : 'Task'} · {dateLabel(record.meta.created_at.slice(0, 10), today)}</small>{isTask(record) && (record.meta.follow_up || record.meta.due || record.meta.priority || record.meta.size) && <span className="mt-1 flex flex-wrap gap-1.5"><TaskAssessment meta={record.meta}/><TaskDates meta={record.meta} today={today}/></span>}</span><ChevronRight/></Button>)}
               {!sections.inbox.length && <div className="empty"><p>{sections.totals.inbox ? 'Your Inbox tasks are shown above. Review Inbox to see them all.' : 'All caught up. Capture something whenever it comes to mind.'}</p></div>}
-              <div className="border-t p-2"><Button variant="ghost" className="w-full justify-between text-black hover:text-black" onClick={() => navigate('Inbox')}>Review Inbox <ArrowRight/></Button></div>
+              <div className="mt-auto border-t p-2"><Button variant="ghost" className="w-full justify-between text-black hover:text-black" onClick={() => navigate('Inbox')}>Review Inbox <ArrowRight/></Button></div>
             </Section>{recentlyClosed(closed, true)}
             </div></div>
           </> : view === 'People' ? <Suspense fallback={<p role="status">Loading team directory…</p>}><PeopleDirectory records={records} selected={selectedPerson} select={selectPerson} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open}/></Suspense> : view === 'Topics' ? <Suspense fallback={<p role="status">Loading topic library…</p>}><TopicsLibrary records={records} state={topicState} setState={setTopicState} query={query} setQuery={setQuery} role={role} setRole={setRole} team={team} setTeam={setTeam} open={open} update={(record, patch) => void update(record, patch)} busy={saving} today={today}/></Suspense> : <>

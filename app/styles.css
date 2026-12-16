@@ -281,7 +281,7 @@
     .workspace { margin-left: 200px; width: calc(100% - 200px); }
     .main-content { padding-block: 30px; } .topbar { padding-inline: 24px; }
     .today-layout { grid-template-columns: minmax(0, 1fr); }
-    .today-secondary { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+    .today-secondary { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; }
     .workspace-footer { margin: 0 24px; } .daily-overview > p { display: none; }
   }
   @media (max-width: 900px) {
