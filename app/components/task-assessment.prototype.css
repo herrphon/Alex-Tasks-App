@@ -1,0 +1,31 @@
+/* THROWAWAY UI study. Scoped to the assessment experiment; never production styling. */
+.assessment-prototype { position: relative; min-width: 0; }
+.prototype-baseline { position: absolute; inset: 0 0 auto; visibility: hidden; pointer-events: none; }
+.prototype-visible { min-width: 0; }
+.prototype-twin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .72fr); gap: 10px; }
+.prototype-twin > div { min-width: 0; }
+.prototype-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.prototype-inline { display: grid; gap: 2px; }
+.prototype-direct { display: grid; gap: 5px; }
+.prototype-property-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 8px; }
+.prototype-strip { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.prototype-direct .prototype-strip { border-radius: 7px; background: #e8ecf4; padding: 2px; }
+.prototype-strip button[aria-pressed=true] { background: white; box-shadow: 0 1px 3px #24304724; }
+.prototype-switcher { position: fixed; z-index: 40; left: 50%; bottom: 80px; transform: translateX(-50%); width: min(620px, calc(100vw - 24px)); padding: 9px 10px; border: 1px solid #64748b; border-radius: 13px; background: #182339; color: #f8fafc; box-shadow: 0 8px 28px #18233930; }
+.prototype-switcher-top { display: flex; align-items: center; gap: 12px; padding: 0 6px 7px; color: #aebcda; font: 10px/1.4 ui-monospace, monospace; }
+.prototype-switcher-top details { margin-left: auto; }
+.prototype-switcher-top summary { cursor: pointer; }
+.prototype-switcher-top pre { position: absolute; right: 0; bottom: calc(100% + 8px); padding: 14px; border: 1px solid #64748b; border-radius: 10px; background: #182339; color: #f8fafc; }
+.prototype-switcher-main { display: flex; align-items: center; gap: 5px; }
+.prototype-current { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.prototype-current strong { font-size: 12px; }
+.prototype-current > span { font-size: 10px; color: #b6c4df; }
+.prototype-variant-keys { display: flex; gap: 2px; margin-left: 6px; }
+.prototype-switcher button { color: #f8fafc; }
+.prototype-switcher button:hover, .prototype-switcher button[aria-pressed=true] { background: #354767; color: white; }
+@media (max-width: 760px) {
+  .prototype-switcher { bottom: 115px; }
+  .prototype-current > span { display: none; }
+  .prototype-switcher-main { flex-wrap: wrap; }
+  .prototype-current { min-width: 130px; }
+}
