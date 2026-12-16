@@ -50,7 +50,7 @@ export function TaskNoteDetail({ record, records, update, setBody, open, createC
         {notices}{captureType}
         <header className="reading-heading">
           {task && <Button type="button" variant="ghost" size="icon-sm" className="reading-focus" aria-label="Keep in Focus" aria-pressed={meta.focus} disabled={busy} onClick={() => update({ focus: !meta.focus })}><Star size={16} fill={meta.focus ? 'currentColor' : 'none'}/></Button>}
-          <InlineRecordField label="Title" value={meta.title} onChange={title => update({ title })} multiline maxLength={300} initiallyEditing={isNew} inputRef={titleInput}><h1>{meta.title || 'Untitled'}</h1></InlineRecordField>
+          <InlineRecordField label="Title" value={meta.title} onChange={title => update({ title })} multiline maxLength={300} initiallyEditing={isNew} inputRef={titleInput} inputClassName="reading-title-input"><h1>{meta.title || 'Untitled'}</h1></InlineRecordField>
         </header>
         {task && <section className="reading-action"><span className="reading-label"><ArrowUpRight size={14}/>Next action</span><InlineRecordField label="Next action" value={meta.next_action} onChange={next_action => update({ next_action })}><span>{meta.next_action || 'Add the next step…'}</span></InlineRecordField></section>}
         <section className="reading-body" aria-label="Notes and context">

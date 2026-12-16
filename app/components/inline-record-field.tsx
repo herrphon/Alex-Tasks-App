@@ -4,9 +4,9 @@ import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
 
 /** Editing updates the editor's recoverable draft; only the editor's Save persists it. */
-export function InlineRecordField({ label, value, onChange, children, multiline = false, markdown = false, initiallyEditing = false, type = 'text', maxLength, inputRef }: {
+export function InlineRecordField({ label, value, onChange, children, multiline = false, markdown = false, initiallyEditing = false, type = 'text', maxLength, inputRef, inputClassName = '' }: {
   label: string; value: string; onChange: (value: string) => void; children: ReactNode;
-  multiline?: boolean; markdown?: boolean; initiallyEditing?: boolean; type?: string; maxLength?: number; inputRef?: Ref<HTMLTextAreaElement>
+  multiline?: boolean; markdown?: boolean; initiallyEditing?: boolean; type?: string; maxLength?: number; inputRef?: Ref<HTMLTextAreaElement>; inputClassName?: string
 }) {
   const [editing, setEditing] = useState(initiallyEditing)
   const before = useRef(value)
@@ -29,7 +29,7 @@ export function InlineRecordField({ label, value, onChange, children, multiline 
   }}>
     {editing ? <>
       {multiline ? <Textarea ref={inputRef} autoFocus aria-label={label} aria-describedby={hintId} value={value} maxLength={maxLength} rows={markdown ? 14 : 2}
-        className={markdown ? 'font-mono text-sm' : ''} onChange={event => onChange(event.target.value)}/>
+        className={`${markdown ? 'font-mono text-sm' : ''} ${inputClassName}`} onChange={event => onChange(event.target.value)}/>
         : <Input autoFocus aria-label={label} aria-describedby={hintId} type={type} value={value} maxLength={maxLength} onChange={event => onChange(event.target.value)}/>}
       <span id={hintId} className="sr-only">Click outside to preview. Escape cancels this edit. {multiline ? 'Control or Command and Enter finishes editing.' : 'Enter finishes editing.'}</span>
     </> : <div ref={preview} className="record-field-preview" role="button" tabIndex={0} aria-label={`Edit ${label}`} onClick={event => {

@@ -161,7 +161,6 @@
   .reading-heading { position: relative; padding-right: 30px; margin-bottom: 28px; }
   .reading-focus { position: absolute; top: 0; right: 0; }
   .reading-heading h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(29px, 2.8vw, 42px); letter-spacing: -1px; line-height: 1.16; }
-  .reading-heading textarea { font: 30px/1.2 Georgia, serif; }
   .record-inline { min-width: 0; }
   .record-field-preview { position: relative; border: 1px solid transparent; border-radius: 6px; margin: -5px -7px; padding: 5px 25px 5px 7px; cursor: text; overflow-wrap: anywhere; }
   .record-field-preview:hover { border-color: var(--border); background: var(--muted); }
@@ -412,3 +411,11 @@
     .kb-section-caption > span:last-child { max-width: 130px; font-size: 9px; }
   }
 }
+
+/* Unlayered so it overrides the Textarea utility classes: the title editor mirrors the rendered heading. */
+.reading-heading textarea.reading-title-input {
+  font: 400 clamp(29px, 2.8vw, 42px)/1.16 Georgia, serif; letter-spacing: -1px;
+  width: calc(100% + 14px); min-height: 0; margin: -5px -7px; padding: 5px 25px 5px 7px;
+  border-color: var(--border); border-radius: 6px; background: var(--muted); resize: none;
+}
+@media (max-width: 560px) { .reading-heading textarea.reading-title-input { font-size: 29px; } }
