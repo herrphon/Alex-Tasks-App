@@ -38,7 +38,7 @@ export function TaskAssessmentFields({ meta, update, disabled }: {
   const priorityHeading = useId()
   const sizeHeading = useId()
   return <div className="task-assessment-fields col-span-full grid grid-cols-2 gap-8">
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-[50px]">
       <span className="text-[11px] text-muted-foreground">Prio:</span>
       <Popover open={picker === 'priority' && !disabled} onOpenChange={open => setPicker(current => open ? 'priority' : current === 'priority' ? null : current)}>
         <PopoverTrigger asChild><Button type="button" variant="outline" size="icon-sm" disabled={disabled}
@@ -57,7 +57,7 @@ export function TaskAssessmentFields({ meta, update, disabled }: {
         </PopoverContent>
       </Popover>
     </div>
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-[50px]">
       <span className="text-[11px] text-muted-foreground">Size:</span>
       <Popover open={picker === 'size' && !disabled} onOpenChange={open => setPicker(current => open ? 'size' : current === 'size' ? null : current)}>
         <PopoverTrigger asChild><Button type="button" variant="outline" size="icon-sm" disabled={disabled}

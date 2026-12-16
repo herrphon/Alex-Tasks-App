@@ -28,6 +28,8 @@ Notes have a three-state picker: **Draft / Filed / Archived**, also reflected in
 
 Design decision: owner selected **B2's balanced columns with B5's square buttons**. The throwaway comparisons and verdict are preserved on `prototype/compact-task-assessment` at `1424b61`; prototype code and its switcher are not part of this implementation.
 
+Spacing refinement: the owner selected **50px between each label and its button**, retaining the 32px column gap and 28px outlined square buttons. The comparison and verdict are preserved on `prototype/assessment-label-gaps` at `402e7df`.
+
 The Tasks page offers **Recently updated** (default) or **Priority: highest first**. Priority order is Critical, High, Medium, Low, then unassessed; ties use the existing most-recently-updated order. Today retains its section/date ordering, and Recently closed remains a recency list. Tasks and Kanban retain separate sort selections during navigation, encode the active selection as `sort=priority` in the URL, and restore it on refresh or return from the editor.
 
 Jira acknowledgements require **Mark updates reviewed**, then **Save changes**. Merely viewing a ticket or its comments does not mark it reviewed, change personal status, or clear a follow-up. Notes show Jira links as references and do not synchronize tickets.
